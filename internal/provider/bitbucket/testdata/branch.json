@@ -1,0 +1,12 @@
+{
+  "name": "feature/retry",
+  "target": {
+    "hash": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+    "message": "Add retry\n",
+    "author": {"raw": "Ana Dev <ana@example.com>", "user": {"display_name": "Ana Dev"}},
+    "date": "2026-12-01T09:00:00+00:00",
+    "parents": [{"hash": "0000000000000000000000000000000000000001"}],
+    "links": {"html": {"href": "https://bitbucket.org/acme/api/commits/1a2b3c4d"}}
+  },
+  "links": {"html": {"href": "https://bitbucket.org/acme/api/branch/feature/retry"}}
+}

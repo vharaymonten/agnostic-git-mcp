@@ -1,0 +1,116 @@
+// Command agnostic-git-mcp is an MCP server that exposes git hosting (Bitbucket first)
+// as provider-neutral tools.
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"agnostic-git-mcp/internal/app"
+	"agnostic-git-mcp/internal/constant"
+	"agnostic-git-mcp/pkg/configuration"
+	"agnostic-git-mcp/pkg/errorx"
+	"agnostic-git-mcp/pkg/logx"
+	"github.com/spf13/cobra"
+)
+
+func main() {
+	if err := newRootCommand().Execute(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", errorx.GetMessage(err))
+		os.Exit(1)
+	}
+}
+
+type serveFlags struct {
+	config    string
+	transport string
+	httpAddr  string
+}
+
+func newRootCommand() *cobra.Command {
+	f := &serveFlags{}
+	serve := &cobra.Command{
+		Use:   "serve",
+		Short: "Run the MCP server (stdio by default)",
+		Long: "Run the MCP server. Claude Code starts it over stdio; use --transport http to serve " +
+			"streamable HTTP at /mcp for a shared server.",
+		SilenceUsage: true,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return runServe(cmd.Context(), f, cmd.Flags().Changed("transport"), cmd.Flags().Changed("http-addr"))
+		},
+	}
+	serve.Flags().StringVarP(&f.config, "config", "c", "", "config file (default: $AGM_CONFIG, ./config.yaml, ~/.config/agnostic-git-mcp/config.yaml)")
+	serve.Flags().StringVarP(&f.transport, "transport", "t", configuration.TransportStdio, "stdio or http")
+	serve.Flags().StringVar(&f.httpAddr, "http-addr", "", "listen address for http transport (default from config, 127.0.0.1:8765)")
+
+	tools := &cobra.Command{
+		Use:          "tools",
+		Short:        "Print the tools the server would register with the current config",
+		SilenceUsage: true,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := configuration.Load(f.config)
+			if err != nil {
+				return err
+			}
+			sys, err := app.New(cmd.Context(), cfg)
+			if err != nil {
+				return err
+			}
+			for _, n := range sys.Tools {
+				fmt.Println(n)
+			}
+			return nil
+		},
+	}
+	tools.Flags().StringVarP(&f.config, "config", "c", "", "config file")
+
+	version := &cobra.Command{
+		Use:   "version",
+		Short: "Print the version",
+		Run: func(*cobra.Command, []string) {
+			fmt.Printf("%s %s (%s)\n", constant.ServerName, constant.Version, constant.Commit)
+		},
+	}
+
+	root := &cobra.Command{
+		Use:           "agnostic-git-mcp",
+		Short:         "MCP server for Bitbucket, GitHub and GitLab with one set of tools",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		RunE:          serve.RunE,
+	}
+	root.Flags().AddFlagSet(serve.Flags())
+	root.AddCommand(serve, tools, version)
+	return root
+}
+
+func runServe(parent context.Context, f *serveFlags, transportSet, addrSet bool) error {
+	cfg, err := configuration.Load(f.config)
+	if err != nil {
+		return err
+	}
+	if transportSet {
+		cfg.App.Transport = f.transport
+	}
+	if addrSet {
+		cfg.App.HTTPAddr = f.httpAddr
+	}
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+
+	_ = logx.Init(cfg.App.Log.Level)
+	defer logx.Sync()
+
+	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	sys, err := app.New(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	return sys.Run(ctx)
+}

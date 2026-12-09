@@ -1,0 +1,71 @@
+// Package app is the composition root: it builds the provider, services, tools and server
+// from configuration, like lion-apac's app.New.
+package app
+
+import (
+	"context"
+
+	"agnostic-git-mcp/internal/app/mcp"
+	"agnostic-git-mcp/internal/app/mcp/tool"
+	"agnostic-git-mcp/internal/provider"
+	"agnostic-git-mcp/internal/provider/bitbucket"
+	"agnostic-git-mcp/internal/service"
+	"agnostic-git-mcp/pkg/configuration"
+	"agnostic-git-mcp/pkg/errorx"
+	"agnostic-git-mcp/pkg/logx"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// System holds the running application's dependencies.
+type System struct {
+	Config *configuration.Schema
+	Domain *service.Domain
+	Server *sdk.Server
+	Tools  []string
+}
+
+// New builds the system. It makes no network calls: credentials are checked on first use.
+func New(ctx context.Context, cfg *configuration.Schema) (*System, error) {
+	p, err := newProvider(cfg)
+	if err != nil {
+		return nil, err
+	}
+	domain := service.New(cfg, p)
+	handler := tool.New(domain, defaultOwner(cfg), cfg.Limits.MaxResultChars)
+	server, names := mcp.NewServer(handler, cfg.App.ReadOnly)
+
+	if !cfg.Provider.Bitbucket.HasCredentials() {
+		logx.WRN(ctx, "app.new: Bitbucket credentials are not set; tools will report it until they are")
+	}
+	logx.INF(ctx, "app.new: ready",
+		"provider", p.Name(), "tools", len(names),
+		"read_only", cfg.App.ReadOnly, "allow_destructive", cfg.App.AllowDestructive,
+		"allow_repos", cfg.Provider.AllowRepos)
+
+	return &System{Config: cfg, Domain: domain, Server: server, Tools: names}, nil
+}
+
+// Run serves the configured transport until ctx ends.
+func (s *System) Run(ctx context.Context) error {
+	if s.Config.App.Transport == configuration.TransportHTTP {
+		return mcp.RunHTTP(ctx, s.Server, s.Config.App.HTTPAddr)
+	}
+	return mcp.RunStdio(ctx, s.Server)
+}
+
+// newProvider picks the git host, like lion-apac picks a region implementation.
+func newProvider(cfg *configuration.Schema) (provider.ProviderItf, error) {
+	switch cfg.Provider.Default {
+	case "bitbucket":
+		return bitbucket.New(cfg.Provider.Bitbucket, nil), nil
+	default:
+		return nil, errorx.E(errorx.CodeConfig, errorx.Message("unknown provider: "+cfg.Provider.Default))
+	}
+}
+
+func defaultOwner(cfg *configuration.Schema) string {
+	if cfg.Provider.Default == "bitbucket" {
+		return cfg.Provider.Bitbucket.Workspace
+	}
+	return ""
+}

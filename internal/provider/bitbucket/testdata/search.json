@@ -1,0 +1,20 @@
+{
+  "size": 1,
+  "page": 1,
+  "pagelen": 10,
+  "values": [
+    {
+      "type": "code_search_result",
+      "content_match_count": 2,
+      "content_matches": [
+        {"lines": [
+          {"line": 12, "segments": [{"text": "func "}, {"text": "Retry", "match": true}, {"text": "(n int) {"}]},
+          {"line": 30, "segments": [{"text": "return "}, {"text": "Retry", "match": true}, {"text": "(3)"}]}
+        ]}
+      ],
+      "path_matches": [],
+      "file": {"path": "src/retry.go", "type": "commit_file",
+        "links": {"self": {"href": "https://api.bitbucket.org/2.0/repositories/acme/api/src/1a2b3c4d/src/retry.go"}}}
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "pagelen": 2,
+  "size": 3,
+  "page": 1,
+  "next": "https://api.bitbucket.org/2.0/repositories/acme/api/pullrequests?pagelen=2&page=2&state=OPEN",
+  "values": [
+    {"id": 42, "title": "Add retry", "state": "OPEN", "author": {"display_name": "Ana Dev", "uuid": "{a1}"},
+     "source": {"branch": {"name": "feature/retry"}}, "destination": {"branch": {"name": "main"}}, "links": {"html": {"href": "https://bitbucket.org/acme/api/pull-requests/42"}}},
+    {"id": 41, "title": "Old work", "state": "DECLINED", "author": {"display_name": "Bo Lee", "uuid": "{b2}"},
+     "source": {"branch": {"name": "old"}}, "destination": {"branch": {"name": "main"}}, "links": {"html": {"href": "https://bitbucket.org/acme/api/pull-requests/41"}}}
+  ]
+}

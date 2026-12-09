@@ -1,0 +1,74 @@
+// Package mcp wires the tool handlers into an MCP server and runs it over stdio or
+// streamable HTTP.
+package mcp
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"time"
+
+	"agnostic-git-mcp/internal/app/mcp/tool"
+	"agnostic-git-mcp/internal/constant"
+	"agnostic-git-mcp/pkg/logx"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+const instructions = `Tools for git hosting (Bitbucket today; GitHub and GitLab later) with one neutral vocabulary.
+- repository is workspace/repo; a bare name uses the configured default workspace.
+- Lists are paged: pass next_cursor back as cursor. Long files and diffs are sliced: pass next_offset back as offset.
+- Review a large pull request with get_pull_request_diffstat first, then get_pull_request_diff per path.
+- Inline comments must target a changed file; side new is the line in the new version.
+- Bitbucket cannot delete pull requests: close_pull_request declines them. There is no git push: create_commit writes files as a new commit.
+- Write and destructive tools may be disabled by the server's read_only and allow_destructive settings.`
+
+// NewServer builds the MCP server with every tool registered.
+func NewServer(h *tool.Handler, readOnly bool) (*sdk.Server, []string) {
+	s := sdk.NewServer(&sdk.Implementation{
+		Name:    constant.ServerName,
+		Title:   "Agnostic Git",
+		Version: constant.Version,
+	}, &sdk.ServerOptions{
+		Instructions: instructions,
+		Logger:       slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
+	})
+	names := h.Register(s, readOnly)
+	return s, names
+}
+
+// RunStdio serves one client over stdin/stdout until it disconnects or ctx ends.
+func RunStdio(ctx context.Context, s *sdk.Server) error {
+	err := s.Run(ctx, &sdk.StdioTransport{})
+	if err != nil && ctx.Err() != nil {
+		return nil
+	}
+	return err
+}
+
+// RunHTTP serves streamable HTTP on addr at /mcp until ctx ends.
+func RunHTTP(ctx context.Context, s *sdk.Server, addr string) error {
+	mux := http.NewServeMux()
+	mux.Handle("/mcp", sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return s }, nil))
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	})
+	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+
+	errCh := make(chan error, 1)
+	go func() { errCh <- srv.ListenAndServe() }()
+	logx.INF(ctx, "mcp.http: listening", "addr", "http://"+addr+"/mcp")
+
+	select {
+	case err := <-errCh:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdownCtx)
+	}
+}

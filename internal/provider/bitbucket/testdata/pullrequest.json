@@ -1,0 +1,27 @@
+{
+  "type": "pullrequest",
+  "id": 42,
+  "title": "Add retry to payment client",
+  "description": "Retries 5xx twice with backoff.",
+  "state": "OPEN",
+  "draft": false,
+  "author": {"display_name": "Ana Dev", "uuid": "{a1}", "nickname": "ana", "account_id": "557058:a1"},
+  "source": {"branch": {"name": "feature/retry"}, "commit": {"hash": "1a2b3c4d5e6f"}, "repository": {"full_name": "acme/api"}},
+  "destination": {"branch": {"name": "main"}, "commit": {"hash": "9f8e7d6c5b4a"}, "repository": {"full_name": "acme/api"}},
+  "reviewers": [
+    {"display_name": "Bo Lee", "uuid": "{b2}", "nickname": "bo"},
+    {"display_name": "Cy Tan", "uuid": "{c3}", "nickname": "cy"}
+  ],
+  "participants": [
+    {"user": {"display_name": "Bo Lee", "uuid": "{b2}"}, "role": "REVIEWER", "approved": true, "state": "approved"},
+    {"user": {"display_name": "Cy Tan", "uuid": "{c3}"}, "role": "REVIEWER", "approved": false, "state": null},
+    {"user": {"display_name": "Di Ng", "uuid": "{d4}"}, "role": "PARTICIPANT", "approved": false, "state": "changes_requested"}
+  ],
+  "close_source_branch": true,
+  "merge_commit": null,
+  "comment_count": 3,
+  "task_count": 1,
+  "links": {"html": {"href": "https://bitbucket.org/acme/api/pull-requests/42"}},
+  "created_on": "2026-12-01T09:30:00.000000+00:00",
+  "updated_on": "2026-12-02T10:00:00.000000+00:00"
+}

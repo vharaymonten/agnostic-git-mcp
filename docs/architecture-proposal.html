@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agnostic-git-mcp architecture</title>
+<meta name="claude:search" content="Architecture proposal for a provider-agnostic MCP server in Go that exposes git hosting tools (pull requests, comments, commits, branches, files, code search), starting with Bitbucket Cloud. Shows a layered architecture diagram, a capability map of the Bitbucket Cloud REST API against the planned MCP tools, the Go package layout, core interfaces, a request flow, configuration, error mapping, test strategy, a Claude Code integration guide (claude mcp add, .mcp.json, permissions, output limits), phased plan and open decisions. A technical design document.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE work: a design document for engineers who will build and review it
+   IDEA a lab poster: one finding up top, the system drawn as its mechanism, then reference tables
+   PICTURE the layered stack with the provider seam in magenta, Bitbucket solid, GitHub and GitLab dashed
+   COLOUR oxford blue band, white panels, magenta for the agnostic seam and the gaps
+   TYPE Red Hat Display for headings, Red Hat Text for body, Red Hat Mono for code
+   LAYOUT band with title, finding and figures, then the diagram full width; one column below with tables in scroll wrappers */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0b1530,#e8ecf6);--mute:light-dark(#4a5672,#a3adc6);--band:#0b1f4b;--panel:light-dark(#f4f6fb,#0e1a3a);--rule:light-dark(#d9deea,#24325a);--acc:light-dark(#c70f54,#ff5a92);--ok:light-dark(#0b6b4f,#4fd1a5);--warn:light-dark(#8a5a00,#f2b84b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.4vw,50px);font-weight:700;text-wrap:balance;max-width:20ch}
+h2{font-size:28px;margin-bottom:14px;text-wrap:balance}
+h3{font-size:19px;margin:26px 0 8px}
+p{margin:0 0 14px;max-width:72ch}
+a{color:inherit}
+code,pre{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:13.5px}
+code{overflow-wrap:anywhere;background:var(--panel);padding:1px 5px;border-radius:4px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.top{background:var(--band);color:#fff}
+.top p{color:#d5ddf2;font-size:18px;max-width:64ch;margin-top:16px}
+.top code{background:#1a3270;color:#fff}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px 28px;margin-top:28px;border-top:1px solid #2c4580;padding-top:18px}
+.figs b{display:block;font:700 clamp(30px,3.6vw,42px)/1 "Red Hat Display",sans-serif;color:#fff;white-space:nowrap}
+.figs b.m{color:#ff6fa0}
+.figs span{color:#b9c5e6;font-size:14px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);background:var(--bg)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+nav.scroll a{flex:none;text-decoration:none;font-size:14px;padding:8px 12px;border-radius:999px;color:var(--mute)}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--panel);color:var(--ink);outline:none}
+.dia{overflow-x:auto;margin:0}
+.dia svg{display:block;width:100%;min-width:720px;height:auto;color:var(--ink)}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:80ch}
+section{border-top:1px solid var(--rule)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{text-align:left;font-weight:700;font-size:13px;color:var(--mute);border-bottom:2px solid var(--ink);padding:8px 10px}
+td{border-bottom:1px solid var(--rule);padding:9px 10px;vertical-align:top}
+tr.g td{background:var(--panel);font:700 15px "Red Hat Display",sans-serif;padding-top:14px}
+td code{background:none;padding:0;font-size:13px}
+.pill{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;border:1.5px solid currentColor}
+.p-d{color:var(--ok)}.p-w{color:var(--warn)}.p-n{color:var(--acc)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:18px 20px}
+.card h3{margin-top:0}
+.card.gap{border-left:4px solid var(--acc)}
+.codebox{position:relative;margin:12px 0 20px}
+.codebox pre{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:16px 18px;margin:0;line-height:1.55;overflow-x:auto}
+.copy{position:absolute;top:8px;right:8px;font:500 13px "Red Hat Text",sans-serif;min-height:36px;padding:6px 12px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+.copy:hover{border-color:var(--ink)}.copy:focus-visible{outline:2px solid var(--acc)}
+.c{color:var(--mute)}
+ol.plan{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
+ol.plan li{background:var(--panel);border-top:4px solid var(--band);border-radius:0 0 10px 10px;padding:14px 16px;font-size:14.5px}
+ol.plan li.now{border-top-color:var(--acc)}
+ol.plan b{display:block;font:700 16px "Red Hat Display",sans-serif;margin-bottom:6px}
+ol.plan ul{margin:0;padding-left:18px}
+.q{counter-reset:q;display:grid;gap:12px}
+.q div{background:var(--panel);border-radius:10px;padding:14px 18px 14px 52px;position:relative}
+.q div::before{counter-increment:q;content:counter(q);position:absolute;left:16px;top:13px;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font:700 13px/24px "Red Hat Display",sans-serif;text-align:center}
+.q b{display:block}
+.small{font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:no-preference){.tok{animation:drop 3.2s ease-in-out infinite}}
+@keyframes drop{0%{transform:translateY(0);opacity:0}10%{opacity:1}85%{opacity:1}100%{transform:translateY(400px);opacity:0}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}.stack td:empty{display:none}.stack tr.g td{padding-inline-start:0}.stack tr.g td::before{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top"><div class="wrap">
+  <h1>agnostic-git-mcp: one tool surface, three git hosts, Bitbucket first</h1>
+  <p>A Go MCP server built in four layers that mirror lion-apac. Tools and services see only neutral interfaces. Each git host lives behind them as one package. Bitbucket Cloud's REST API covers nearly everything on the list. Three things need another route: deleting a PR, merging branches without a PR, and pushing local commits.</p>
+  <div class="figs" id="figs"></div>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#architecture">Architecture</a><a href="#capabilities">Bitbucket capability map</a><a href="#gaps">Gaps</a><a href="#layout">Code layout</a><a href="#interfaces">Interfaces</a><a href="#flow">Request flow</a><a href="#config">Config and auth</a><a href="#errors">Errors</a><a href="#testing">Testing</a><a href="#claude-code">Claude Code setup</a><a href="#plan">Plan</a><a href="#decisions">Decisions</a>
+</nav>
+
+<section class="band" id="architecture" style="border-top:0"><div class="wrap">
+  <h2>Provider code stays below one seam</h2>
+  <figure class="dia">
+  <svg viewBox="0 0 1000 560" role="img" aria-label="Layered architecture: MCP client, MCP server with tool handlers, service layer wrapped in decorators, provider interface seam, then Bitbucket, GitHub and GitLab provider packages calling their REST APIs.">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+    <g font-family="Red Hat Text, sans-serif" font-size="14" fill="currentColor">
+      <rect x="16" y="110" width="160" height="380" rx="10" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="4 4"/>
+      <text x="96" y="138" text-anchor="middle" font-weight="700">pkg/ (shared)</text>
+      <text x="96" y="172" text-anchor="middle" opacity=".8">errorx/v2</text>
+      <text x="96" y="198" text-anchor="middle" opacity=".8">logx (stderr)</text>
+      <text x="96" y="224" text-anchor="middle" opacity=".8">configuration</text>
+      <text x="96" y="250" text-anchor="middle" opacity=".8">httpx (retry)</text>
+      <text x="96" y="276" text-anchor="middle" opacity=".8">ptr, fn</text>
+      <text x="96" y="470" text-anchor="middle" opacity=".6" font-size="12">used by every layer</text>
+
+      <rect x="420" y="16" width="360" height="46" rx="23" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <text x="600" y="44" text-anchor="middle" font-weight="700">MCP client: Claude Code, Desktop, IDE</text>
+      <line x1="600" y1="62" x2="600" y2="104" stroke="currentColor" marker-end="url(#ar)"/>
+      <text x="612" y="88" font-size="13" opacity=".75">JSON-RPC over stdio or streamable HTTP</text>
+
+      <rect x="210" y="108" width="760" height="58" rx="8" fill="currentColor" fill-opacity=".06" stroke="currentColor" stroke-width="1.5"/>
+      <text x="230" y="133" font-weight="700">internal/app/mcp: server and 32 tool handlers</text>
+      <text x="230" y="155" font-size="13" opacity=".75">input schema, readOnly and destructive hints, error to isError result</text>
+      <line x1="600" y1="166" x2="600" y2="204" stroke="currentColor" marker-end="url(#ar)"/>
+      <text x="612" y="190" font-size="13" opacity=".75">dto request</text>
+
+      <rect x="210" y="208" width="760" height="100" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <rect x="222" y="218" width="736" height="30" rx="5" fill="currentColor" fill-opacity=".08"/>
+      <text x="236" y="238" font-size="13">decorators: read-only guard · repo allowlist · logging and metrics</text>
+      <text x="230" y="276" font-weight="700">internal/service: Domain</text>
+      <text x="230" y="296" font-size="13" opacity=".75">use cases: validate anchors, paginate, truncate diffs, map merge strategy</text>
+      <line x1="600" y1="308" x2="600" y2="346" stroke="currentColor" marker-end="url(#ar)"/>
+      <text x="612" y="332" font-size="13" opacity=".75">entity types in and out</text>
+
+      <rect x="210" y="350" width="760" height="54" rx="8" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-dasharray="8 5"/>
+      <text x="230" y="374" font-weight="700" fill="var(--acc)">internal/provider: ProviderItf (the agnostic seam)</text>
+      <text x="230" y="394" font-size="13" opacity=".8">Repository · PullRequest · Comment · Commit · Branch · Content, plus Capabilities()</text>
+
+      <line x1="325" y1="404" x2="325" y2="436" stroke="currentColor" marker-end="url(#ar)"/>
+      <line x1="590" y1="404" x2="590" y2="436" stroke="currentColor" stroke-opacity=".5" marker-end="url(#ar)"/>
+      <line x1="855" y1="404" x2="855" y2="436" stroke="currentColor" stroke-opacity=".5" marker-end="url(#ar)"/>
+      <rect x="210" y="440" width="230" height="56" rx="8" fill="#0b1f4b"/>
+      <text x="325" y="464" text-anchor="middle" font-weight="700" fill="#fff">provider/bitbucket</text>
+      <text x="325" y="484" text-anchor="middle" font-size="12.5" fill="#c9d3ef">phase 1 to 3</text>
+      <rect x="475" y="440" width="230" height="56" rx="8" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 4"/>
+      <text x="590" y="464" text-anchor="middle" font-weight="700" opacity=".7">provider/github</text>
+      <text x="590" y="484" text-anchor="middle" font-size="12.5" opacity=".6">phase 4</text>
+      <rect x="740" y="440" width="230" height="56" rx="8" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="5 4"/>
+      <text x="855" y="464" text-anchor="middle" font-weight="700" opacity=".7">provider/gitlab</text>
+      <text x="855" y="484" text-anchor="middle" font-size="12.5" opacity=".6">phase 5</text>
+      <text x="325" y="530" text-anchor="middle" font-size="13" opacity=".8">api.bitbucket.org/2.0</text>
+      <text x="590" y="530" text-anchor="middle" font-size="13" opacity=".55">api.github.com</text>
+      <text x="855" y="530" text-anchor="middle" font-size="13" opacity=".55">gitlab.com/api/v4</text>
+      <line x1="325" y1="496" x2="325" y2="514" stroke="currentColor" marker-end="url(#ar)"/>
+      <circle class="tok" cx="592" cy="66" r="5" fill="var(--acc)"/>
+    </g>
+  </svg>
+  <figcaption>Each layer maps to a lion-apac layer: <code>app/http</code> becomes <code>app/mcp</code>, <code>controller</code> becomes <code>tool</code>, <code>repository</code> becomes <code>provider</code>. The region split (<code>ph/</code>, <code>vn/</code>) becomes the host split. GitHub and GitLab arrive as new packages below the seam. No tool or service code changes.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band" id="capabilities"><div class="wrap">
+  <h2>What Bitbucket Cloud can do, against what you asked for</h2>
+  <p>Every path below is relative to <code>/2.0/repositories/{workspace}/{repo_slug}</code> unless it starts with <code>/workspaces</code>. List endpoints paginate with <code>pagelen</code>, <code>page</code> and a <code>next</code> URL, filter with BBQL <code>q=</code>, and accept <code>fields=</code> to trim responses.</p>
+  <div class="scroll"><table class="stack" id="cap"><thead><tr><th>Capability</th><th>Bitbucket endpoint</th><th>MCP tool</th><th>Support</th></tr></thead><tbody></tbody></table></div>
+  <p class="small" style="margin-top:12px">Paths come from the Bitbucket Cloud REST 2.0 reference. Re-check each one against live responses in the phase 1 fixture recording.</p>
+
+  <h3>Available, not requested yet</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>Area</th><th>Endpoints</th><th>Why it may matter</th></tr></thead><tbody>
+    <tr><td>PR tasks</td><td><code>GET/POST /pullrequests/{id}/tasks</code>, <code>PUT/DELETE …/tasks/{task_id}</code></td><td>Review checklists. They map to GitHub and GitLab only loosely.</td></tr>
+    <tr><td>PR activity</td><td><code>GET /pullrequests/{id}/activity</code></td><td>One timeline of approvals, updates and comments for summarising a PR.</td></tr>
+    <tr><td>Build statuses</td><td><code>GET /pullrequests/{id}/statuses</code>, <code>/commit/{c}/statuses</code>, <code>POST /commit/{c}/statuses/build</code></td><td>"Is CI green?" before a merge.</td></tr>
+    <tr><td>Reviewers</td><td><code>GET /default-reviewers</code>, <code>/effective-default-reviewers</code></td><td>Fill reviewers automatically when creating a PR.</td></tr>
+    <tr><td>Tags, branching model</td><td><code>/refs/tags</code>, <code>/branching-model</code>, <code>/branch-restrictions</code></td><td>Pick the right target branch, and explain why a merge was blocked.</td></tr>
+    <tr><td>Commit comments and approvals</td><td><code>/commit/{c}/comments</code>, <code>/commit/{c}/approve</code></td><td>Code review outside a PR.</td></tr>
+    <tr><td>Pipelines, webhooks</td><td><code>/pipelines</code>, <code>/hooks</code></td><td>Out of scope for now.</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="gaps"><div class="wrap">
+  <h2>Three gaps, each handled by a different route</h2>
+  <div class="cols">
+    <div class="card gap"><h3>No PR delete</h3><p>Bitbucket Cloud can't delete a pull request. It can only decline one with <code>POST /pullrequests/{id}/decline</code>. GitHub can only close. GitLab can delete, but only with admin rights.</p><p><b>Proposal:</b> one neutral tool, <code>close_pull_request</code>. A <code>delete_pull_request</code> tool appears only when <code>Capabilities().DeletePullRequest</code> is true (GitLab).</p></div>
+    <div class="card gap"><h3>No branch-to-branch merge</h3><p>The REST API only merges through a PR (<code>POST /pullrequests/{id}/merge</code>). It has no endpoint for "merge feature into main".</p><p><b>Proposal:</b> don't fake it. The model creates a PR and merges it, two visible steps that leave an audit trail. A <code>merge_branch</code> helper can come later if needed.</p></div>
+    <div class="card gap"><h3>No git push</h3><p>REST can't upload existing local commits. <code>POST /src</code> (multipart) creates a new commit from file contents on a branch, and creates the branch from <code>parents</code> if it doesn't exist. Deletions go in the <code>files</code> field.</p><p><b>Proposal:</b> <code>create_commit</code> on <code>/src</code> for phase 3. Real push of local history goes to a later, opt-in <code>local</code> provider built on go-git.</p></div>
+  </div>
+  <p class="small" style="margin-top:16px">Caveats: code search returns results only for repositories Bitbucket has indexed. <code>GET /pullrequests/{id}/diff</code> answers with a 302 to <code>/diff/{spec}</code>, so the client must follow it and keep auth (same host). Merges can be asynchronous: <code>?async=true</code> returns 202, then you poll <code>/pullrequests/{id}/merge/task-status/{task_id}</code>.</p>
+</div></section>
+
+<section class="band" id="layout"><div class="wrap">
+  <h2>Package layout follows lion-apac, with provider in place of repository</h2>
+  <div class="codebox"><button class="copy" data-for="tree">Copy</button><pre id="tree">agnostic-git-mcp/
+├── cmd/agnostic-git-mcp/main.go      <span class="c"># cobra: serve --transport stdio|http, version</span>
+├── internal/
+│   ├── app/
+│   │   ├── app.go                     <span class="c"># System: composition root (config, logger, Domain, server)</span>
+│   │   └── mcp/
+│   │       ├── server.go              <span class="c"># go-sdk server, transports, tool registration</span>
+│   │       ├── result.go              <span class="c"># entity → tool result, errorx → isError</span>
+│   │       └── tool/                  <span class="c"># one file per area, like controller/</span>
+│   │           ├── repository.go  branch.go  content.go
+│   │           ├── commit.go  pullrequest.go  comment.go
+│   │           └── *_test.go
+│   ├── service/
+│   │   ├── service.go                 <span class="c"># Domain{PullRequest, Comment, Commit, Branch, Content, Repository}</span>
+│   │   ├── guard.go                   <span class="c"># decorators: read-only, allowlist, destructive opt-in</span>
+│   │   ├── pullrequest/  interface.go  pullrequest.go  pullrequest_test.go
+│   │   ├── comment/  commit/  branch/  content/  repository/
+│   ├── provider/
+│   │   ├── interface.go               <span class="c"># ProviderItf + capability interfaces + Capabilities</span>
+│   │   ├── registry.go                <span class="c"># New(cfg) picks bitbucket|github|gitlab</span>
+│   │   ├── errors.go                  <span class="c"># ErrNotSupported, status → errorx.Code</span>
+│   │   └── bitbucket/
+│   │       ├── client.go              <span class="c"># base URL, auth, do(), pagination, redirect handling</span>
+│   │       ├── model.go               <span class="c"># Bitbucket JSON shapes (unexported)</span>
+│   │       ├── mapper.go              <span class="c"># Bitbucket JSON → entity</span>
+│   │       ├── pullrequest.go  comment.go  commit.go  branch.go  content.go  repository.go
+│   │       ├── *_test.go              <span class="c"># httptest + testdata fixtures</span>
+│   │       └── testdata/*.json
+│   ├── entity/                        <span class="c"># neutral models: PullRequest, Comment, Commit, Branch, File, Page</span>
+│   ├── dto/                           <span class="c"># tool inputs/outputs with jsonschema tags</span>
+│   ├── constant/
+│   └── mock/                          <span class="c"># go.uber.org/mock output, never hand-edited</span>
+├── pkg/  errorx/v2  logx  configuration  httpx  ptr  fn
+├── config.yaml.example   .env.example
+├── Makefile   lefthook.yml   .golangci.yml   bitbucket-pipelines.yml
+└── AGENTS.md</pre></div>
+  <p>Dependencies: the official <code>github.com/modelcontextprotocol/go-sdk</code>, <code>spf13/cobra</code>, <code>spf13/viper</code> with <code>dario.cat/mergo</code> (as in lion-apac), <code>go.uber.org/zap</code>, <code>go.uber.org/mock</code> and <code>stretchr/testify</code>. The project uses <b>no Bitbucket SDK or Go module</b>. <code>provider/bitbucket</code> calls the REST API directly with <code>net/http</code> and its own small JSON structs, and so will GitHub and GitLab later. Behaviour stays explicit and testable with <code>httptest</code>.</p>
+</div></section>
+
+<section class="band" id="interfaces"><div class="wrap">
+  <h2>Small capability interfaces, one neutral entity set</h2>
+  <p>The interfaces are split the way lion-apac splits repositories, so each tool handler and test mocks only the slice it uses. Every method takes <code>ctx</code> first and a <code>RepoRef</code>. Bitbucket workspace, GitHub owner and GitLab namespace all map to <code>Owner</code>.</p>
+  <div class="codebox"><button class="copy" data-for="itf">Copy</button><pre id="itf">package provider
+
+<span class="c">// ProviderItf is one git host. Tools and services depend only on this.</span>
+type ProviderItf interface {
+	Name() string
+	Capabilities() Capabilities
+	Repositories() RepositoryProviderItf
+	PullRequests() PullRequestProviderItf
+	Comments() CommentProviderItf
+	Commits() CommitProviderItf
+	Branches() BranchProviderItf
+	Content() ContentProviderItf
+}
+
+type PullRequestProviderItf interface {
+	List(ctx context.Context, repo entity.RepoRef, f entity.PullRequestFilter, pg entity.PageRequest) ([]*entity.PullRequest, *entity.Page, error)
+	Get(ctx context.Context, repo entity.RepoRef, id string) (*entity.PullRequest, error)
+	Create(ctx context.Context, repo entity.RepoRef, in entity.NewPullRequest) (*entity.PullRequest, error)
+	Update(ctx context.Context, repo entity.RepoRef, id string, in entity.PullRequestPatch) (*entity.PullRequest, error)
+	Close(ctx context.Context, repo entity.RepoRef, id string, reason string) (*entity.PullRequest, error) <span class="c">// bitbucket: decline</span>
+	Merge(ctx context.Context, repo entity.RepoRef, id string, in entity.MergeOptions) (*entity.MergeResult, error)
+	Review(ctx context.Context, repo entity.RepoRef, id string, action entity.ReviewAction) error
+	Diff(ctx context.Context, repo entity.RepoRef, id string, opt entity.DiffOptions) (*entity.Diff, error)
+	DiffStat(ctx context.Context, repo entity.RepoRef, id string) ([]*entity.FileChange, error)
+	Commits(ctx context.Context, repo entity.RepoRef, id string, pg entity.PageRequest) ([]*entity.Commit, *entity.Page, error)
+}
+
+type CommentProviderItf interface {
+	List(ctx context.Context, repo entity.RepoRef, prID string, pg entity.PageRequest) ([]*entity.Comment, *entity.Page, error)
+	Create(ctx context.Context, repo entity.RepoRef, prID string, in entity.NewComment) (*entity.Comment, error) <span class="c">// general, file, line or reply</span>
+	Update(ctx context.Context, repo entity.RepoRef, prID, commentID, body string) (*entity.Comment, error)
+	Delete(ctx context.Context, repo entity.RepoRef, prID, commentID string) error
+	SetResolved(ctx context.Context, repo entity.RepoRef, prID, commentID string, resolved bool) error
+}
+
+<span class="c">// Capabilities lets tools hide or adapt features a host lacks.</span>
+type Capabilities struct {
+	DeletePullRequest bool
+	AsyncMerge        bool
+	CodeSearch        bool
+	MergeStrategies   []entity.MergeStrategy
+}
+
+var ErrNotSupported = errorx.E("operation not supported by provider", errorx.CodeInvalid)</pre></div>
+
+  <h3>Entities and how host states map onto them</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>Neutral field</th><th>Bitbucket</th><th>GitHub</th><th>GitLab</th></tr></thead><tbody>
+    <tr><td><code>RepoRef{Owner, Name}</code></td><td>workspace / repo_slug</td><td>owner / repo</td><td>namespace / project</td></tr>
+    <tr><td><code>PullRequest.ID</code> (string)</td><td>numeric id</td><td>number</td><td>iid</td></tr>
+    <tr><td><code>State</code> open</td><td>OPEN</td><td>open</td><td>opened</td></tr>
+    <tr><td><code>State</code> merged</td><td>MERGED</td><td>closed + merged_at</td><td>merged</td></tr>
+    <tr><td><code>State</code> closed</td><td>DECLINED, SUPERSEDED</td><td>closed</td><td>closed, locked</td></tr>
+    <tr><td><code>Comment.Anchor{Path, Line, Side}</code></td><td>inline.path, inline.to (new) or inline.from (old)</td><td>path, line, side</td><td>position: new_path, new_line or old_line</td></tr>
+    <tr><td><code>MergeStrategy</code></td><td>merge_commit, squash, fast_forward</td><td>merge, squash, rebase</td><td>merge, squash, ff (project setting)</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="flow"><div class="wrap">
+  <h2>An inline comment, end to end</h2>
+  <figure class="dia">
+  <svg viewBox="0 0 1000 400" role="img" aria-label="Sequence for add_inline_comment: model calls the tool, the handler validates and calls the service, guards check read-only and allowlist and the path, the Bitbucket provider posts to the comments endpoint, and the mapped comment returns to the model.">
+    <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+    <g font-family="Red Hat Text, sans-serif" font-size="13" fill="currentColor">
+      <g font-weight="700" font-size="14" text-anchor="middle">
+        <text x="90" y="24">Model</text><text x="300" y="24">tool handler</text><text x="510" y="24">service + guards</text><text x="720" y="24">provider/bitbucket</text><text x="910" y="24">Bitbucket API</text>
+      </g>
+      <g stroke="currentColor" stroke-opacity=".3" stroke-dasharray="3 4">
+        <line x1="90" y1="36" x2="90" y2="390"/><line x1="300" y1="36" x2="300" y2="390"/><line x1="510" y1="36" x2="510" y2="390"/><line x1="720" y1="36" x2="720" y2="390"/><line x1="910" y1="36" x2="910" y2="390"/>
+      </g>
+      <line x1="90" y1="70" x2="296" y2="70" stroke="currentColor" marker-end="url(#ar2)"/>
+      <text x="100" y="62">add_inline_comment</text>
+      <text x="100" y="88" opacity=".7" font-size="12">pr 42, src/api.go:118, side new</text>
+      <line x1="300" y1="120" x2="506" y2="120" stroke="currentColor" marker-end="url(#ar2)"/>
+      <text x="310" y="112">schema ok → Comment.Create</text>
+      <rect x="440" y="140" width="140" height="58" rx="6" fill="var(--acc)" fill-opacity=".12" stroke="var(--acc)"/>
+      <text x="510" y="162" text-anchor="middle">read-only? allowlist?</text>
+      <text x="510" y="182" text-anchor="middle">path in diffstat?</text>
+      <line x1="510" y1="220" x2="716" y2="220" stroke="currentColor" marker-end="url(#ar2)"/>
+      <text x="520" y="212">entity.NewComment{Anchor}</text>
+      <line x1="720" y1="262" x2="906" y2="262" stroke="currentColor" marker-end="url(#ar2)"/>
+      <text x="730" y="254">POST …/42/comments</text>
+      <text x="730" y="280" opacity=".7" font-size="12">inline: path, to: 118</text>
+      <line x1="910" y1="310" x2="724" y2="310" stroke="currentColor" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+      <text x="900" y="302" text-anchor="end">201 + comment JSON</text>
+      <line x1="720" y1="350" x2="94" y2="350" stroke="currentColor" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+      <text x="710" y="342" text-anchor="end">mapper → entity.Comment → tool result {id, url, anchor}</text>
+    </g>
+  </svg>
+  <figcaption>A guard failure returns a tool result with <code>isError: true</code> and a readable reason. For example, "repository not in allowlist" or "src/api.go is not changed in PR 42". The provider is never called.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band" id="config"><div class="wrap">
+  <h2>Config in YAML, secrets only from env</h2>
+  <div class="cols">
+    <div>
+      <div class="codebox"><button class="copy" data-for="cfg">Copy</button><pre id="cfg">app:
+  name: agnostic-git-mcp
+  transport: stdio          <span class="c"># stdio | http</span>
+  http_addr: 127.0.0.1:8765
+  read_only: true           <span class="c"># write tools not registered</span>
+  allow_destructive: false  <span class="c"># merge, close, delete, create_commit</span>
+  log: { level: info }      <span class="c"># always stderr</span>
+provider:
+  default: bitbucket
+  allow_repos: ["myworkspace/*"]
+  bitbucket:
+    base_url: https://api.bitbucket.org/2.0
+    auth_type: api_token    <span class="c"># api_token | access_token | oauth</span>
+    workspace: myworkspace  <span class="c"># default owner</span>
+limits:
+  page_size: 25
+  max_result_chars: 40000   <span class="c"># under Claude Code's 50,000-char spill limit</span></pre></div>
+      <p class="small">Sample values. Env overrides YAML, as in lion-apac's <code>configuration.LoadAll</code>.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Bitbucket auth options</h3>
+      <div class="scroll"><table class="stack"><thead><tr><th>Type</th><th>Header</th><th>Env</th></tr></thead><tbody>
+        <tr><td>API token (scoped, per user)</td><td>Basic email:token</td><td><code>BITBUCKET_EMAIL</code>, <code>BITBUCKET_API_TOKEN</code></td></tr>
+        <tr><td>Workspace, project or repo access token</td><td>Bearer</td><td><code>BITBUCKET_ACCESS_TOKEN</code></td></tr>
+        <tr><td>OAuth 2.0 consumer</td><td>Bearer (refreshed)</td><td><code>BITBUCKET_OAUTH_CLIENT_ID</code>, <code>_SECRET</code></td></tr>
+      </tbody></table></div>
+      <p class="small" style="margin-top:10px">App passwords are no longer an option: Atlassian deprecated them in 2025 and switched them off in mid-2026. Scopes needed: <code>read:repository</code>, <code>write:repository</code>, <code>read:pullrequest</code>, <code>write:pullrequest</code> (Bitbucket-scoped). Rate limit is about 1,000 requests an hour per user, so the client backs off on 429 and honours <code>Retry-After</code>.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="errors"><div class="wrap">
+  <h2>HTTP errors become errorx codes inside the provider</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Bitbucket status</th><th>errorx.Code</th><th>What the model sees</th></tr></thead><tbody>
+    <tr><td>400</td><td><code>CodeInvalid</code></td><td>Bitbucket's <code>error.message</code>, e.g. "source branch not found"</td></tr>
+    <tr><td>401, 403</td><td><code>CodePermission</code></td><td>"Token lacks access to workspace/repo or scope write:pullrequest"</td></tr>
+    <tr><td>404</td><td><code>CodeNotFound</code></td><td>"Pull request 42 not found in workspace/repo"</td></tr>
+    <tr><td>409</td><td><code>CodeConflict</code></td><td>"Merge conflict" or "branch head moved". Re-read, then retry</td></tr>
+    <tr><td>429, 5xx</td><td><code>CodeGateway</code></td><td>Retried with backoff, then "Bitbucket unavailable, try later"</td></tr>
+    <tr><td>(none)</td><td><code>ErrNotSupported</code></td><td>"close_pull_request is the Bitbucket equivalent of delete"</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="testing"><div class="wrap">
+  <h2>Tests never hit a live API by default</h2>
+  <div class="cols">
+    <div class="card"><h3>Provider</h3><p><code>httptest.Server</code> serves recorded JSON from <code>testdata/</code>. Assert the method, path, query, body and auth header the provider sends, plus the mapping to <code>entity</code>. Cover pagination, the 302 diff redirect and async merge.</p></div>
+    <div class="card"><h3>Service and tools</h3><p>Table-driven tests with gomock fakes of the capability interfaces. Guards: read-only refuses writes, the allowlist refuses other repos, a missing capability gives <code>ErrNotSupported</code>.</p></div>
+    <div class="card"><h3>Integration (opt-in)</h3><p><code>//go:build integration</code> runs against a sandbox workspace when env tokens are set. It runs in Bitbucket Pipelines on demand only.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="claude-code"><div class="wrap">
+  <h2>Plugging it into Claude Code takes one command or one committed file</h2>
+  <p>Claude Code starts the binary as a stdio subprocess and lists its tools as <code>mcp__agnostic-git__&lt;tool&gt;</code>, for example <code>mcp__agnostic-git__get_pull_request</code>. Source: the Claude Code MCP docs at <a href="https://code.claude.com/docs/en/mcp">code.claude.com/docs/en/mcp</a>.</p>
+
+  <h3>1 · Build</h3>
+  <div class="codebox"><button class="copy" data-for="cc1">Copy</button><pre id="cc1">make build    <span class="c"># go build -o bin/agnostic-git-mcp ./cmd/agnostic-git-mcp</span></pre></div>
+
+  <h3>2a · Just for you (local scope, stored in ~/.claude.json)</h3>
+  <div class="codebox"><button class="copy" data-for="cc2">Copy</button><pre id="cc2">claude mcp add \
+  --env BITBUCKET_EMAIL=you@example.com \
+  --env BITBUCKET_API_TOKEN="$BITBUCKET_API_TOKEN" \
+  --transport stdio agnostic-git \
+  -- "$PWD/bin/agnostic-git-mcp" serve --transport stdio --config "$HOME/.config/agnostic-git-mcp/config.yaml"</pre></div>
+  <p class="small">Keep another option between the last <code>--env</code> and the server name, or the CLI reads the name as an env pair. Everything after <code>--</code> goes to our binary untouched. Add <code>--scope user</code> to make it available in every project.</p>
+
+  <h3>2b · For the whole team (project scope, committed .mcp.json)</h3>
+  <div class="codebox"><button class="copy" data-for="cc3">Copy</button><pre id="cc3">{
+  "mcpServers": {
+    "agnostic-git": {
+      "type": "stdio",
+      "command": "${AGNOSTIC_GIT_MCP_BIN:-agnostic-git-mcp}",
+      "args": ["serve", "--transport", "stdio"],
+      "env": {
+        "BITBUCKET_EMAIL": "${BITBUCKET_EMAIL}",
+        "BITBUCKET_API_TOKEN": "${BITBUCKET_API_TOKEN}",
+        "AGM_READ_ONLY": "${AGM_READ_ONLY:-true}"
+      }
+    }
+  }
+}</pre></div>
+  <p class="small">Tokens stay in each developer's shell environment. <code>${VAR}</code> and <code>${VAR:-default}</code> expand at load time. An unset variable without a default is passed through literally, and <code>/mcp</code> warns about it. Claude Code asks each person once before it starts a server from <code>.mcp.json</code>.</p>
+
+  <h3>2c · Team-hosted server (streamable HTTP, later)</h3>
+  <div class="codebox"><button class="copy" data-for="cc4">Copy</button><pre id="cc4">claude mcp add --transport http agnostic-git https://git-mcp.internal.example/mcp \
+  --header "Authorization: Bearer $AGM_SERVER_TOKEN"</pre></div>
+
+  <h3>3 · Permissions (.claude/settings.json)</h3>
+  <div class="codebox"><button class="copy" data-for="cc5">Copy</button><pre id="cc5">{
+  "permissions": {
+    "allow": [
+      "mcp__agnostic-git__get_*",
+      "mcp__agnostic-git__list_*",
+      "mcp__agnostic-git__search_code"
+    ],
+    "ask": [
+      "mcp__agnostic-git__merge_pull_request",
+      "mcp__agnostic-git__close_pull_request",
+      "mcp__agnostic-git__create_commit",
+      "mcp__agnostic-git__delete_*"
+    ]
+  }
+}</pre></div>
+  <p class="small">Reads run without a prompt, and risky writes always ask. Allow-rule globs only work after the literal <code>mcp__agnostic-git__</code> prefix. Rules can't match on arguments, so per-repo limits stay in our server's <code>allow_repos</code>. That is one more reason the guard decorator exists.</p>
+
+  <h3>4 · Check it</h3>
+  <div class="codebox"><button class="copy" data-for="cc6">Copy</button><pre id="cc6">claude mcp list             <span class="c"># status of every server</span>
+claude mcp get agnostic-git
+# inside a session: /mcp  → connection status, tools, env warnings</pre></div>
+
+  <h3>Claude Code limits our design must respect</h3>
+  <div class="scroll"><table class="stack"><thead><tr><th>Limit</th><th>Value</th><th>What we do</th></tr></thead><tbody>
+    <tr><td>Tool output tokens</td><td>25,000 by default (<code>MAX_MCP_OUTPUT_TOKENS</code>)</td><td>Cap every result at <code>max_result_chars</code> (40,000), set <code>truncated: true</code> and return a cursor or offset for the next slice</td></tr>
+    <tr><td>Text result size</td><td>Over 50,000 chars is saved to a file instead of shown inline</td><td>Same cap. Diffs come per file through <code>path</code>, with diffstat first</td></tr>
+    <tr><td>Error results</td><td>Over about 11,000 chars keeps only the head and tail</td><td>Short error messages, never a raw API body</td></tr>
+    <tr><td>Server startup</td><td><code>MCP_TIMEOUT</code></td><td>No network calls during initialize. Credentials are validated lazily on the first call</td></tr>
+    <tr><td>Tool call duration</td><td><code>MCP_TOOL_TIMEOUT</code> or per-server <code>"timeout"</code></td><td>Async merge polls for at most 60 s, then returns the task id with a status tool hint</td></tr>
+    <tr><td>stdout</td><td>Reserved for JSON-RPC</td><td>All logs go to stderr through logx</td></tr>
+  </tbody></table></div>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap">
+  <h2>Five phases. Read-only Bitbucket ships first</h2>
+  <ol class="plan">
+    <li class="now"><b>0 · Skeleton</b><ul><li>cmd, config, logx, errorx</li><li>MCP server and a <code>ping</code> tool over stdio</li><li>Makefile, lefthook, golangci, CI</li><li><code>.mcp.json.example</code>, connected in Claude Code</li></ul></li>
+    <li><b>1 · Bitbucket read</b><ul><li>repos, branches, files, search</li><li>commits, diffs</li><li>PRs, PR commits, comments list</li></ul></li>
+    <li><b>2 · PR writes</b><ul><li>create, update, close</li><li>approve, request changes</li><li>general, file, line and reply comments; edit, delete, resolve</li></ul></li>
+    <li><b>3 · Commit and merge</b><ul><li>branch create and delete</li><li><code>create_commit</code> via <code>/src</code></li><li>merge with async polling</li></ul></li>
+    <li><b>4 · GitHub, 5 · GitLab</b><ul><li>new provider package only</li><li>shared contract tests reused</li></ul></li>
+  </ol>
+</div></section>
+
+<section class="band" id="decisions"><div class="wrap">
+  <h2>Decisions needed before phase 0</h2>
+  <div class="q">
+    <div><b>Go module path</b>Decided: not under bitbucket.org, and no Bitbucket SDK, only REST. Which path should it be? For example <code>github.com/&lt;org&gt;/agnostic-git-mcp</code>.</div>
+    <div><b>Transport</b>Stdio only first, which is simplest for Claude Code? Or streamable HTTP from the start for a shared, team-hosted server?</div>
+    <div><b>Default auth</b>Per-user API token, which acts as the person, or a workspace access token, which acts as a bot user?</div>
+    <div><b>What "push" means</b>Should it be REST commits through <code>/src</code> only (proposed)? Or do you also want a local-git provider that pushes real local history?</div>
+    <div><b>One host per server, or per call</b>Proposed: the default host comes from config, and an optional <code>provider</code> argument on each tool chooses another once GitHub and GitLab exist.</div>
+  </div>
+</div></section>
+
+<script>
+{
+const D='p-d',W='p-w',N='p-n';
+const rows=[
+ ['Pull requests'],
+ ['List and filter PRs','GET /pullrequests?state=OPEN&q=…','list_pull_requests',D],
+ ['View a PR (title, branches, reviewers, state)','GET /pullrequests/{id}','get_pull_request',D],
+ ['Read PR diff and changed files','GET /pullrequests/{id}/diff, /diffstat, /patch','get_pull_request_diff, get_pull_request_diffstat',D],
+ ['Read PR commits','GET /pullrequests/{id}/commits','list_pull_request_commits',D],
+ ['Read PR activity timeline','GET /pullrequests/{id}/activity','list_pull_request_activity',D],
+ ['Create PR','POST /pullrequests {title, source, destination, reviewers, draft, close_source_branch}','create_pull_request',D],
+ ['Update PR (title, description, reviewers, destination)','PUT /pullrequests/{id}','update_pull_request',D],
+ ['Delete PR','none: decline with POST /pullrequests/{id}/decline','close_pull_request',N],
+ ['Approve, unapprove, request changes','POST/DELETE /pullrequests/{id}/approve, /request-changes','review_pull_request',D],
+ ['Merge PR','POST /pullrequests/{id}/merge {merge_strategy, message, close_source_branch}','merge_pull_request',D],
+ ['Comments'],
+ ['List comments and threads','GET /pullrequests/{id}/comments','list_pull_request_comments',D],
+ ['General PR comment','POST …/comments {content: {raw}}','add_pull_request_comment',D],
+ ['Inline comment on a line','POST …/comments {inline: {path, to | from}}','add_inline_comment',D],
+ ['Comment on a whole file','POST …/comments {inline: {path}}','add_inline_comment (no line)',D],
+ ['Reply in a thread','POST …/comments {parent: {id}}','reply_to_comment',D],
+ ['Edit, delete comment','PUT/DELETE …/comments/{comment_id}','update_comment, delete_comment',D],
+ ['Resolve, reopen thread','POST/DELETE …/comments/{comment_id}/resolve','resolve_comment',D],
+ ['Commit, merge, push'],
+ ['List commits on a branch or range','GET /commits/{revision}?include=&exclude=','list_commits',D],
+ ['Create a commit (files changed or deleted)','POST /src (multipart: message, branch, parents, author, files, path=content)','create_commit',W],
+ ['Merge branch into branch without a PR','none: only through a PR merge','create_pull_request + merge_pull_request',N],
+ ['Push existing local commits','none: REST cannot receive git objects','create_commit now, local provider later',N],
+ ['Repository, branches, files'],
+ ['List and read repositories','GET /repositories/{workspace}, /repositories/{workspace}/{repo}','list_repositories, get_repository',D],
+ ['List branches, read a branch and its head commit','GET /refs/branches?q=, /refs/branches/{name}','list_branches, get_branch',D],
+ ['Create, delete branch','POST /refs/branches {name, target.hash}, DELETE /refs/branches/{name}','create_branch, delete_branch',D],
+ ['Read a commit','GET /commit/{hash}','get_commit',D],
+ ['Compare refs or show a commit diff','GET /diff/{spec}, /diffstat/{spec}, /merge-base/{spec}','get_diff',D],
+ ['Read a file at a ref','GET /src/{ref}/{path}','get_file',D],
+ ['List a directory (recursive)','GET /src/{ref}/{dir}/?max_depth=&format=meta','list_directory',D],
+ ['File history','GET /filehistory/{ref}/{path}','get_file_history',D],
+ ['Search code by content','GET /workspaces/{workspace}/search/code?search_query=… repo:… ext:…','search_code',D],
+ ['Find a file by name','no name search: list /src with max_depth and q=path~"…"','search_code (mode: path)',W]
+];
+const lab={[D]:'Direct',[W]:'Workaround',[N]:'Not in API'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.querySelector('#cap tbody').innerHTML=rows.map(r=>r.length===1?`<tr class="g"><td colspan="4">${esc(r[0])}</td></tr>`:`<tr><td>${esc(r[0])}</td><td><code>${esc(r[1])}</code></td><td><code>${esc(r[2])}</code></td><td><span class="pill ${r[3]}">${lab[r[3]]}</span></td></tr>`).join('');
+const caps=rows.filter(r=>r.length>1),dir=caps.filter(r=>r[3]===D).length,gap=caps.length-dir;
+const figs=[[32,'MCP tools planned (18 read, 14 write)'],[`${dir} of ${caps.length}`,'requested capabilities map to one Bitbucket call'],[gap,'need a workaround or are not in the API','m'],[6,'provider capability interfaces']];
+document.getElementById('figs').innerHTML=figs.map(f=>`<div><b class="${f[2]||''}">${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('');
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',()=>{const t=document.getElementById(b.dataset.for).innerText;navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)}).catch(()=>{b.textContent='Select and copy';setTimeout(()=>b.textContent='Copy',2000)})}));
+}
+</script>
+</body>
+</html>
