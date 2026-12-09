@@ -24,7 +24,7 @@ func (h *Handler) registerComment(r *registrar) {
 
 	add(r, "add_pull_request_comment", "Comment on pull request",
 		"Add a general comment to a pull request's conversation (not tied to a file).",
-		kindWrite, func(ctx context.Context, in dto.AddCommentInput) (any, error) {
+		kindComment, func(ctx context.Context, in dto.AddCommentInput) (any, error) {
 			repo, err := h.repo(in.Repository)
 			if err != nil {
 				return nil, err
@@ -35,7 +35,7 @@ func (h *Handler) registerComment(r *registrar) {
 	add(r, "add_inline_comment", "Comment on code",
 		"Comment on a changed file, or on one line of it. side new (default) is the line number in the new version; "+
 			"use side old for removed lines. Omit line to comment on the whole file.",
-		kindWrite, func(ctx context.Context, in dto.AddInlineCommentInput) (any, error) {
+		kindComment, func(ctx context.Context, in dto.AddInlineCommentInput) (any, error) {
 			repo, err := h.repo(in.Repository)
 			if err != nil {
 				return nil, err
@@ -47,7 +47,7 @@ func (h *Handler) registerComment(r *registrar) {
 
 	add(r, "reply_to_comment", "Reply to comment",
 		"Reply in a comment thread. The reply inherits the thread's file and line.",
-		kindWrite, func(ctx context.Context, in dto.ReplyInput) (any, error) {
+		kindComment, func(ctx context.Context, in dto.ReplyInput) (any, error) {
 			repo, err := h.repo(in.Repository)
 			if err != nil {
 				return nil, err
@@ -57,7 +57,7 @@ func (h *Handler) registerComment(r *registrar) {
 
 	add(r, "update_comment", "Edit comment",
 		"Replace the text of a comment.",
-		kindWrite, func(ctx context.Context, in dto.UpdateCommentInput) (any, error) {
+		kindComment, func(ctx context.Context, in dto.UpdateCommentInput) (any, error) {
 			repo, err := h.repo(in.Repository)
 			if err != nil {
 				return nil, err
@@ -80,7 +80,7 @@ func (h *Handler) registerComment(r *registrar) {
 
 	add(r, "resolve_comment", "Resolve comment thread",
 		"Resolve a comment thread, or reopen it with resolved false.",
-		kindWrite, func(ctx context.Context, in dto.ResolveCommentInput) (any, error) {
+		kindComment, func(ctx context.Context, in dto.ResolveCommentInput) (any, error) {
 			repo, err := h.repo(in.Repository)
 			if err != nil {
 				return nil, err

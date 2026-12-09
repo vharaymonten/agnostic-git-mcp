@@ -41,7 +41,10 @@ type App struct {
 	HTTPAddr         string `mapstructure:"http_addr"`
 	ReadOnly         bool   `mapstructure:"read_only"`
 	AllowDestructive bool   `mapstructure:"allow_destructive"`
-	Log              Log    `mapstructure:"log"`
+	// AllowComments lets the comment tools write while ReadOnly hides every other write tool,
+	// so a reviewer can comment without being able to merge, push or edit pull requests.
+	AllowComments bool `mapstructure:"allow_comments"`
+	Log           Log  `mapstructure:"log"`
 }
 
 // Log holds logger settings.
@@ -228,6 +231,9 @@ func applyEnv(cfg *Schema, lookup func(string) (string, bool)) error {
 		return err
 	}
 	if err := boolean("AGM_ALLOW_DESTRUCTIVE", &cfg.App.AllowDestructive); err != nil {
+		return err
+	}
+	if err := boolean("AGM_ALLOW_COMMENTS", &cfg.App.AllowComments); err != nil {
 		return err
 	}
 	if v, ok := lookup("AGM_ALLOW_REPOS"); ok && v != "" {

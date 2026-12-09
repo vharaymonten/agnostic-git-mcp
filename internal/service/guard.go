@@ -14,6 +14,8 @@ import (
 type Policy struct {
 	ReadOnly         bool
 	AllowDestructive bool
+	// AllowComments lets comments be written, edited and resolved even when ReadOnly is set.
+	AllowComments bool
 	// AllowRepos holds patterns: "*", "owner/*" or "owner/name" (case-insensitive).
 	AllowRepos []string
 }
@@ -60,6 +62,16 @@ func (p Policy) checkWrite(repo entity.RepoRef) error {
 	if p.ReadOnly {
 		return errorx.E(errorx.CodePermission,
 			errorx.Message("the server is read-only; set AGM_READ_ONLY=false (app.read_only) to allow changes"))
+	}
+	return p.checkRepo(repo)
+}
+
+// checkComment is checkWrite with one exception: AllowComments opens comment writes on a
+// read-only server. Deleting a comment still goes through checkDestructive.
+func (p Policy) checkComment(repo entity.RepoRef) error {
+	if p.ReadOnly && !p.AllowComments {
+		return errorx.E(errorx.CodePermission,
+			errorx.Message("the server is read-only; set AGM_ALLOW_COMMENTS=true (app.allow_comments) to allow comments"))
 	}
 	return p.checkRepo(repo)
 }
@@ -236,13 +248,13 @@ func (g *guardComments) Get(ctx context.Context, repo entity.RepoRef, prID, comm
 	return g.next.Get(ctx, repo, prID, commentID)
 }
 func (g *guardComments) Create(ctx context.Context, repo entity.RepoRef, prID string, in entity.NewComment) (*entity.Comment, error) {
-	if err := g.pol.checkWrite(repo); err != nil {
+	if err := g.pol.checkComment(repo); err != nil {
 		return nil, err
 	}
 	return g.next.Create(ctx, repo, prID, in)
 }
 func (g *guardComments) Update(ctx context.Context, repo entity.RepoRef, prID, commentID, body string) (*entity.Comment, error) {
-	if err := g.pol.checkWrite(repo); err != nil {
+	if err := g.pol.checkComment(repo); err != nil {
 		return nil, err
 	}
 	return g.next.Update(ctx, repo, prID, commentID, body)
@@ -254,7 +266,7 @@ func (g *guardComments) Delete(ctx context.Context, repo entity.RepoRef, prID, c
 	return g.next.Delete(ctx, repo, prID, commentID)
 }
 func (g *guardComments) SetResolved(ctx context.Context, repo entity.RepoRef, prID, commentID string, resolved bool) error {
-	if err := g.pol.checkWrite(repo); err != nil {
+	if err := g.pol.checkComment(repo); err != nil {
 		return err
 	}
 	return g.next.SetResolved(ctx, repo, prID, commentID, resolved)

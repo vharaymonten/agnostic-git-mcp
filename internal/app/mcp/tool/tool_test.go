@@ -45,7 +45,8 @@ func session(t *testing.T, mutate func(*configuration.Schema), routes map[string
 	}
 
 	domain := service.New(cfg, bitbucket.New(cfg.Provider.Bitbucket, srv.Client()))
-	server, _ := appmcp.NewServer(tool.New(domain, "acme", cfg.Limits.MaxResultChars), cfg.App.ReadOnly)
+	access := tool.Access{ReadOnly: cfg.App.ReadOnly, AllowComments: cfg.App.AllowComments}
+	server, _ := appmcp.NewServer(tool.New(domain, "acme", cfg.Limits.MaxResultChars), access)
 
 	ctx := context.Background()
 	st, ct := mcp.NewInMemoryTransports()
@@ -100,6 +101,38 @@ func TestTools_WritableRegistersAll(t *testing.T) {
 			assert.True(t, *tl.Annotations.DestructiveHint)
 		}
 	}
+}
+
+func TestTools_AllowCommentsInReadOnly(t *testing.T) {
+	var posted string
+	cs := session(t, func(c *configuration.Schema) { c.App.AllowComments = true }, map[string]http.HandlerFunc{
+		"POST /repositories/acme/api/pullrequests/42/comments": func(w http.ResponseWriter, r *http.Request) {
+			b := make([]byte, r.ContentLength)
+			_, _ = r.Body.Read(b)
+			posted = string(b)
+			fixture("comment_inline.json")(w, r)
+		},
+	})
+
+	res, err := cs.ListTools(context.Background(), nil)
+	require.NoError(t, err)
+	names := map[string]bool{}
+	for _, tl := range res.Tools {
+		names[tl.Name] = true
+	}
+	assert.Len(t, names, 23)
+	for _, name := range []string{"add_pull_request_comment", "add_inline_comment", "reply_to_comment", "update_comment", "resolve_comment"} {
+		assert.True(t, names[name], name)
+	}
+	for _, name := range []string{"delete_comment", "create_pull_request", "review_pull_request", "merge_pull_request", "create_commit"} {
+		assert.False(t, names[name], name)
+	}
+
+	text, isErr := call(t, cs, "reply_to_comment", map[string]any{
+		"repository": "acme/api", "pull_request_id": 42, "comment_id": 7, "body": "Agreed.",
+	})
+	require.False(t, isErr, text)
+	assert.JSONEq(t, `{"content":{"raw":"Agreed."},"parent":{"id":7}}`, posted)
 }
 
 func TestTools_GetPullRequest(t *testing.T) {

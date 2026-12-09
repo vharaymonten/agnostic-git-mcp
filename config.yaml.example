@@ -5,6 +5,7 @@ app:
   http_addr: 127.0.0.1:8765   # for transport http    (AGM_HTTP_ADDR)
   read_only: true             # hide write tools      (AGM_READ_ONLY)
   allow_destructive: false    # merge, close, delete, create_commit (AGM_ALLOW_DESTRUCTIVE)
+  allow_comments: false       # comment tools stay on in read-only mode (AGM_ALLOW_COMMENTS)
   log:
     level: info               # always written to stderr (AGM_LOG_LEVEL)
 

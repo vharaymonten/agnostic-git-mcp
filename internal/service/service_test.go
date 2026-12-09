@@ -107,6 +107,46 @@ func TestGuard_Modes(t *testing.T) {
 			wantErr: "read-only",
 		},
 		{
+			name: "allow_comments lets a comment through read-only",
+			pol:  Policy{ReadOnly: true, AllowComments: true, AllowRepos: []string{"*"}},
+			call: func(p provider.ProviderItf) error {
+				_, err := p.Comments().Create(ctx, acme, "1", entity.NewComment{Body: "hi"})
+				return err
+			},
+			expect: func(m *mocks) {
+				m.comments.EXPECT().Create(ctx, acme, "1", entity.NewComment{Body: "hi"}).Return(&entity.Comment{}, nil)
+			},
+		},
+		{
+			name: "read-only without allow_comments blocks comments",
+			pol:  Policy{ReadOnly: true, AllowRepos: []string{"*"}},
+			call: func(p provider.ProviderItf) error {
+				_, err := p.Comments().Create(ctx, acme, "1", entity.NewComment{Body: "hi"})
+				return err
+			},
+			wantErr: "AGM_ALLOW_COMMENTS",
+		},
+		{
+			name:    "allow_comments keeps other writes blocked",
+			pol:     Policy{ReadOnly: true, AllowComments: true, AllowRepos: []string{"*"}},
+			call:    func(p provider.ProviderItf) error { return p.PullRequests().Review(ctx, acme, "1", "approve") },
+			wantErr: "read-only",
+		},
+		{
+			name:    "allow_comments does not allow deleting a comment",
+			pol:     Policy{ReadOnly: true, AllowComments: true, AllowDestructive: true, AllowRepos: []string{"*"}},
+			call:    func(p provider.ProviderItf) error { return p.Comments().Delete(ctx, acme, "1", "2") },
+			wantErr: "read-only",
+		},
+		{
+			name: "allow_comments still honours allow_repos",
+			pol:  Policy{ReadOnly: true, AllowComments: true, AllowRepos: []string{"other/*"}},
+			call: func(p provider.ProviderItf) error {
+				return p.Comments().SetResolved(ctx, acme, "1", "2", true)
+			},
+			wantErr: "allow_repos",
+		},
+		{
 			name:    "destructive needs opt-in",
 			pol:     Policy{AllowRepos: []string{"*"}},
 			call:    func(p provider.ProviderItf) error { return p.Branches().Delete(ctx, acme, "old") },

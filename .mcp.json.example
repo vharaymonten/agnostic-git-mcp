@@ -10,6 +10,7 @@
         "BITBUCKET_WORKSPACE": "${BITBUCKET_WORKSPACE:-}",
         "AGM_READ_ONLY": "${AGM_READ_ONLY:-}",
         "AGM_ALLOW_DESTRUCTIVE": "${AGM_ALLOW_DESTRUCTIVE:-}",
+        "AGM_ALLOW_COMMENTS": "${AGM_ALLOW_COMMENTS:-}",
         "AGM_ENV_FILE": "${AGM_ENV_FILE:-}"
       }
     }
