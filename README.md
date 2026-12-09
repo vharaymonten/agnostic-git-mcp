@@ -17,15 +17,64 @@ make run                   # stdio server; make run TRANSPORT=http serves http:/
 make help                  # every target
 ```
 
-Credentials come from the environment only:
+Credentials come from the environment, or from a `.env` file (copy `.env.example`):
 
 ```sh
 export BITBUCKET_EMAIL=you@example.com
-export BITBUCKET_API_TOKEN=...          # Atlassian API token with Bitbucket scopes:
-                                        # read:repository:bitbucket, write:repository:bitbucket, read:pullrequest:bitbucket, write:pullrequest:bitbucket
+export BITBUCKET_API_TOKEN=...          # Atlassian API token, scopes listed under "Token access" below
 export BITBUCKET_WORKSPACE=acme         # lets tools accept "repo" instead of "acme/repo"
 # or: BITBUCKET_AUTH_TYPE=access_token BITBUCKET_ACCESS_TOKEN=...   (workspace/project/repo access token)
 ```
+
+## Token access
+
+You can authenticate with an **Atlassian API token** (the default) or a Bitbucket **access token**.
+Bitbucket app passwords are not supported because Atlassian has switched them off.
+
+### Atlassian API token (`BITBUCKET_AUTH_TYPE=api_token`, the default)
+
+Create one at **id.atlassian.com > Account settings > Security > Create and manage API tokens >
+Create API token with scopes**. Choose **Bitbucket** as the app, then select these scopes:
+
+| Scope | Needed for | Tools |
+|---|---|---|
+| `read:repository:bitbucket` | Always, even in read-only mode | `list_repositories`, `get_repository`, `list_branches`, `get_branch`, `get_file`, `list_directory`, `get_file_history`, `search_code`, `list_commits`, `get_commit`, `get_diff` |
+| `read:pullrequest:bitbucket` | Always, even in read-only mode | `list_pull_requests`, `get_pull_request`, `get_pull_request_diff`, `get_pull_request_diffstat`, `list_pull_request_commits`, `list_pull_request_activity`, `list_pull_request_comments` |
+| `write:repository:bitbucket` | Only when `AGM_READ_ONLY=false` | `create_branch`, `delete_branch`*, `create_commit`* |
+| `write:pullrequest:bitbucket` | Only when `AGM_READ_ONLY=false` | `create_pull_request`, `update_pull_request`, `review_pull_request`, `close_pull_request`*, `merge_pull_request`*, `add_pull_request_comment`, `add_inline_comment`, `reply_to_comment`, `update_comment`, `resolve_comment`, `delete_comment`* |
+
+\* Destructive tools also need `AGM_ALLOW_DESTRUCTIVE=true`.
+
+For read-only use, the two `read:` scopes are enough. Grant the `write:` scopes only if you turn
+read-only mode off.
+
+Set `BITBUCKET_EMAIL` to the email address of the Atlassian account that owns the token. It is
+not your Bitbucket username. The token can only reach repositories that this account can open.
+
+### Access token (`BITBUCKET_AUTH_TYPE=access_token`)
+
+Use this for a bot or shared setup. Create it in Bitbucket under **Repository settings**,
+**Project settings** or **Workspace settings > Access tokens**, and set it as
+`BITBUCKET_ACCESS_TOKEN`. `BITBUCKET_EMAIL` is not needed. Select these permissions:
+
+| Permission | Needed for |
+|---|---|
+| Repositories: Read | Every read tool on repositories, branches, files, commits and search |
+| Pull requests: Read | Every read tool on pull requests and comments |
+| Repositories: Write | `create_branch`, `delete_branch`, `create_commit` |
+| Pull requests: Write | Every pull request and comment write tool, including merge |
+
+A repository access token only works for its own repository. `list_repositories` and `search_code`
+cover the whole workspace, so they need a workspace access token.
+
+### Other requirements
+
+- **`search_code`** needs code search to be available for the workspace in Bitbucket. Without it,
+  the tool returns an error and every other tool still works.
+- **`merge_pull_request`** follows the repository's branch restrictions and merge checks. A token
+  with every scope still can't merge a pull request that Bitbucket would block in the web UI.
+- **If a tool fails with "Bitbucket denied access"**, the token is missing a scope from the tables
+  above, or the account can't open that repository.
 
 ## Use it in Claude Code
 
@@ -37,6 +86,11 @@ claude mcp add --scope user --transport stdio agnostic-git -- "$(go env GOPATH)/
 
 The server reads `BITBUCKET_*` from the environment Claude Code starts in. To pin values for this
 server only, add `--env KEY=value` before `--transport`. That stores the value in `~/.claude.json`.
+
+**Using a `.env` file.** At startup the server loads the first file it finds among `--env-file`,
+`$AGM_ENV_FILE`, `./.env` (the project folder Claude Code starts it in) and
+`~/.config/agnostic-git-mcp/.env`. A variable set to a non-empty value in the real environment
+takes precedence over the file. Keep `.env` out of git.
 
 **For a team repository.** Copy `.mcp.json.example` to `.mcp.json` in that repository and commit it.
 Tokens stay in each person's shell through `${BITBUCKET_API_TOKEN}`.

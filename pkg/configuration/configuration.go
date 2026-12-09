@@ -1,5 +1,6 @@
 // Package configuration loads config.yaml and lets environment variables override it.
-// Secrets (tokens) are read from the environment only.
+// Secrets (tokens) are read from the environment only, or from a .env file that fills in
+// variables the process environment leaves unset.
 package configuration
 
 import (
@@ -11,6 +12,7 @@ import (
 
 	"agnostic-git-mcp/pkg/errorx"
 	"github.com/spf13/viper"
+	"github.com/subosito/gotenv"
 )
 
 // Transport names.
@@ -104,9 +106,56 @@ func Default() *Schema {
 
 // Load reads configuration. path may be empty: then $AGM_CONFIG, ./config.yaml and
 // ~/.config/agnostic-git-mcp/config.yaml are tried, and defaults are used when none exist.
-// Environment variables override file values.
-func Load(path string) (*Schema, error) {
-	return load(path, os.LookupEnv)
+// envFile may be empty: then $AGM_ENV_FILE, ./.env and ~/.config/agnostic-git-mcp/.env are
+// tried. Environment variables override file values; a .env value is used only when the
+// process environment leaves that variable unset or empty.
+func Load(path, envFile string) (*Schema, error) {
+	lookup, err := withEnvFile(envFile, os.LookupEnv)
+	if err != nil {
+		return nil, err
+	}
+	return load(path, lookup)
+}
+
+// withEnvFile layers a .env file under lookup. Empty process values fall through to the
+// file because Claude Code expands an unset ${VAR:-} in .mcp.json to "", and that must not
+// hide the value the user put in .env.
+func withEnvFile(path string, lookup func(string) (string, bool)) (func(string) (string, bool), error) {
+	if path == "" {
+		path = discoverEnvFile(lookup)
+	} else if _, err := os.Stat(path); err != nil {
+		return nil, errorx.E(err, errorx.CodeConfig, errorx.Message("env file not found: "+path))
+	}
+	if path == "" {
+		return lookup, nil
+	}
+	file, err := gotenv.Read(path)
+	if err != nil {
+		return nil, errorx.E(err, errorx.CodeConfig, errorx.Message("cannot read env file "+path))
+	}
+	return func(key string) (string, bool) {
+		if v, ok := lookup(key); ok && v != "" {
+			return v, true
+		}
+		v, ok := file[key]
+		return v, ok
+	}, nil
+}
+
+func discoverEnvFile(lookup func(string) (string, bool)) string {
+	if p, ok := lookup("AGM_ENV_FILE"); ok && p != "" {
+		return p
+	}
+	candidates := []string{".env"}
+	if home, err := os.UserHomeDir(); err == nil {
+		candidates = append(candidates, filepath.Join(home, ".config", "agnostic-git-mcp", ".env"))
+	}
+	for _, c := range candidates {
+		if fi, err := os.Stat(c); err == nil && !fi.IsDir() {
+			return c
+		}
+	}
+	return ""
 }
 
 func load(path string, lookup func(string) (string, bool)) (*Schema, error) {

@@ -5,11 +5,12 @@
       "command": "${AGNOSTIC_GIT_MCP_BIN:-agnostic-git-mcp}",
       "args": ["serve", "--transport", "stdio"],
       "env": {
-        "BITBUCKET_EMAIL": "${BITBUCKET_EMAIL}",
-        "BITBUCKET_API_TOKEN": "${BITBUCKET_API_TOKEN}",
+        "BITBUCKET_EMAIL": "${BITBUCKET_EMAIL:-}",
+        "BITBUCKET_API_TOKEN": "${BITBUCKET_API_TOKEN:-}",
         "BITBUCKET_WORKSPACE": "${BITBUCKET_WORKSPACE:-}",
-        "AGM_READ_ONLY": "${AGM_READ_ONLY:-true}",
-        "AGM_ALLOW_DESTRUCTIVE": "${AGM_ALLOW_DESTRUCTIVE:-false}"
+        "AGM_READ_ONLY": "${AGM_READ_ONLY:-}",
+        "AGM_ALLOW_DESTRUCTIVE": "${AGM_ALLOW_DESTRUCTIVE:-}",
+        "AGM_ENV_FILE": "${AGM_ENV_FILE:-}"
       }
     }
   }

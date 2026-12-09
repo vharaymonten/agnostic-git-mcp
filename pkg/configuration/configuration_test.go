@@ -91,3 +91,40 @@ func TestBitbucket_HasCredentials(t *testing.T) {
 		})
 	}
 }
+
+func TestWithEnvFile(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, "test.env")
+	require.NoError(t, os.WriteFile(envPath, []byte(
+		"BITBUCKET_EMAIL=file@example.com\nBITBUCKET_API_TOKEN=file-tok\nBITBUCKET_WORKSPACE=filews\n"), 0o600))
+
+	tests := []struct {
+		name    string
+		path    string
+		env     map[string]string
+		key     string
+		want    string
+		wantOK  bool
+		wantErr bool
+	}{
+		{name: "file fills unset var", path: envPath, key: "BITBUCKET_API_TOKEN", want: "file-tok", wantOK: true},
+		{name: "process env wins", path: envPath, env: map[string]string{"BITBUCKET_WORKSPACE": "procws"}, key: "BITBUCKET_WORKSPACE", want: "procws", wantOK: true},
+		{name: "empty process value falls through", path: envPath, env: map[string]string{"BITBUCKET_EMAIL": ""}, key: "BITBUCKET_EMAIL", want: "file@example.com", wantOK: true},
+		{name: "AGM_ENV_FILE is discovered", env: map[string]string{"AGM_ENV_FILE": envPath}, key: "BITBUCKET_WORKSPACE", want: "filews", wantOK: true},
+		{name: "unknown key", path: envPath, key: "NOPE"},
+		{name: "missing explicit file", path: filepath.Join(dir, "missing.env"), wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lookup, err := withEnvFile(tt.path, env(tt.env))
+			if tt.wantErr {
+				assert.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			got, ok := lookup(tt.key)
+			assert.Equal(t, tt.wantOK, ok)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

@@ -26,6 +26,7 @@ func main() {
 
 type serveFlags struct {
 	config    string
+	envFile   string
 	transport string
 	httpAddr  string
 }
@@ -43,6 +44,7 @@ func newRootCommand() *cobra.Command {
 		},
 	}
 	serve.Flags().StringVarP(&f.config, "config", "c", "", "config file (default: $AGM_CONFIG, ./config.yaml, ~/.config/agnostic-git-mcp/config.yaml)")
+	serve.Flags().StringVar(&f.envFile, "env-file", "", "env file for secrets (default: $AGM_ENV_FILE, ./.env, ~/.config/agnostic-git-mcp/.env)")
 	serve.Flags().StringVarP(&f.transport, "transport", "t", configuration.TransportStdio, "stdio or http")
 	serve.Flags().StringVar(&f.httpAddr, "http-addr", "", "listen address for http transport (default from config, 127.0.0.1:8765)")
 
@@ -51,7 +53,7 @@ func newRootCommand() *cobra.Command {
 		Short:        "Print the tools the server would register with the current config",
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, err := configuration.Load(f.config)
+			cfg, err := configuration.Load(f.config, f.envFile)
 			if err != nil {
 				return err
 			}
@@ -66,6 +68,7 @@ func newRootCommand() *cobra.Command {
 		},
 	}
 	tools.Flags().StringVarP(&f.config, "config", "c", "", "config file")
+	tools.Flags().StringVar(&f.envFile, "env-file", "", "env file for secrets")
 
 	version := &cobra.Command{
 		Use:   "version",
@@ -88,7 +91,7 @@ func newRootCommand() *cobra.Command {
 }
 
 func runServe(parent context.Context, f *serveFlags, transportSet, addrSet bool) error {
-	cfg, err := configuration.Load(f.config)
+	cfg, err := configuration.Load(f.config, f.envFile)
 	if err != nil {
 		return err
 	}
