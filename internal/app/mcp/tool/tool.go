@@ -33,10 +33,16 @@ func New(d *service.Domain, defaultOwner string, maxChars int) *Handler {
 	return &Handler{d: d, defaultOwner: defaultOwner, maxChars: maxChars}
 }
 
-// Register adds every tool to s and returns their names. In read-only mode write tools are
-// not registered at all, so the model never sees them.
-func (h *Handler) Register(s *mcp.Server, readOnly bool) []string {
-	r := &registrar{s: s, h: h, readOnly: readOnly}
+// Access decides which tools are registered. Write tools are left out in read-only mode,
+// except the comment tools when AllowComments is set, so the model never sees a tool it cannot use.
+type Access struct {
+	ReadOnly      bool
+	AllowComments bool
+}
+
+// Register adds every tool the access allows to s and returns their names.
+func (h *Handler) Register(s *mcp.Server, access Access) []string {
+	r := &registrar{s: s, h: h, access: access}
 	h.registerRepository(r)
 	h.registerContent(r)
 	h.registerCommit(r)
@@ -50,14 +56,22 @@ type kind int
 const (
 	kindRead kind = iota
 	kindWrite
+	kindComment
 	kindDestructive
 )
 
+func (a Access) registers(k kind) bool {
+	if !a.ReadOnly || k == kindRead {
+		return true
+	}
+	return k == kindComment && a.AllowComments
+}
+
 type registrar struct {
-	s        *mcp.Server
-	h        *Handler
-	readOnly bool
-	names    []string
+	s      *mcp.Server
+	h      *Handler
+	access Access
+	names  []string
 }
 
 func annotations(title string, k kind) *mcp.ToolAnnotations {
@@ -65,7 +79,7 @@ func annotations(title string, k kind) *mcp.ToolAnnotations {
 	switch k {
 	case kindRead:
 		a.ReadOnlyHint = true
-	case kindWrite:
+	case kindWrite, kindComment:
 		a.DestructiveHint = ptr.Of(false)
 	case kindDestructive:
 		a.DestructiveHint = ptr.Of(true)
@@ -76,7 +90,7 @@ func annotations(title string, k kind) *mcp.ToolAnnotations {
 // add registers one typed tool. Errors become an isError result with a short message the
 // model can act on; the full error goes to the stderr log.
 func add[In any](r *registrar, name, title, desc string, k kind, fn func(ctx context.Context, in In) (any, error)) {
-	if r.readOnly && k != kindRead {
+	if !r.access.registers(k) {
 		return
 	}
 	t := &mcp.Tool{Name: name, Title: title, Description: desc, Annotations: annotations(title, k)}

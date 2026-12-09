@@ -41,7 +41,7 @@ Create API token with scopes**. Choose **Bitbucket** as the app, then select the
 | `read:repository:bitbucket` | Always, even in read-only mode | `list_repositories`, `get_repository`, `list_branches`, `get_branch`, `get_file`, `list_directory`, `get_file_history`, `search_code`, `list_commits`, `get_commit`, `get_diff` |
 | `read:pullrequest:bitbucket` | Always, even in read-only mode | `list_pull_requests`, `get_pull_request`, `get_pull_request_diff`, `get_pull_request_diffstat`, `list_pull_request_commits`, `list_pull_request_activity`, `list_pull_request_comments` |
 | `write:repository:bitbucket` | Only when `AGM_READ_ONLY=false` | `create_branch`, `delete_branch`*, `create_commit`* |
-| `write:pullrequest:bitbucket` | Only when `AGM_READ_ONLY=false` | `create_pull_request`, `update_pull_request`, `review_pull_request`, `close_pull_request`*, `merge_pull_request`*, `add_pull_request_comment`, `add_inline_comment`, `reply_to_comment`, `update_comment`, `resolve_comment`, `delete_comment`* |
+| `write:pullrequest:bitbucket` | When `AGM_READ_ONLY=false`, or `AGM_ALLOW_COMMENTS=true` for the comment tools only | `create_pull_request`, `update_pull_request`, `review_pull_request`, `close_pull_request`*, `merge_pull_request`*, `add_pull_request_comment`, `add_inline_comment`, `reply_to_comment`, `update_comment`, `resolve_comment`, `delete_comment`* |
 
 \* Destructive tools also need `AGM_ALLOW_DESTRUCTIVE=true`.
 
@@ -115,6 +115,7 @@ Tokens stay in each person's shell through `${BITBUCKET_API_TOKEN}`.
 | Setting | Default | Effect |
 |---|---|---|
 | `AGM_READ_ONLY` / `app.read_only` | `true` | Only the 18 read tools are registered. |
+| `AGM_ALLOW_COMMENTS` / `app.allow_comments` | `false` | With `read_only` on, also registers `add_pull_request_comment`, `add_inline_comment`, `reply_to_comment`, `update_comment` and `resolve_comment` (23 tools). Every other write tool stays hidden, and `delete_comment` still needs `read_only` off and `allow_destructive`. |
 | `AGM_ALLOW_DESTRUCTIVE` / `app.allow_destructive` | `false` | `merge_pull_request`, `close_pull_request`, `create_commit`, `delete_branch` and `delete_comment` refuse. |
 | `AGM_ALLOW_REPOS` / `provider.allow_repos` | `*` | Patterns such as `acme/*` or `acme/api`. Other repos are refused, and search hits from them are dropped. |
 

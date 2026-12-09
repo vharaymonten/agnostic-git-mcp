@@ -32,14 +32,14 @@ func New(ctx context.Context, cfg *configuration.Schema) (*System, error) {
 	}
 	domain := service.New(cfg, p)
 	handler := tool.New(domain, defaultOwner(cfg), cfg.Limits.MaxResultChars)
-	server, names := mcp.NewServer(handler, cfg.App.ReadOnly)
+	server, names := mcp.NewServer(handler, tool.Access{ReadOnly: cfg.App.ReadOnly, AllowComments: cfg.App.AllowComments})
 
 	if !cfg.Provider.Bitbucket.HasCredentials() {
 		logx.WRN(ctx, "app.new: Bitbucket credentials are not set; tools will report it until they are")
 	}
 	logx.INF(ctx, "app.new: ready",
 		"provider", p.Name(), "tools", len(names),
-		"read_only", cfg.App.ReadOnly, "allow_destructive", cfg.App.AllowDestructive,
+		"read_only", cfg.App.ReadOnly, "allow_destructive", cfg.App.AllowDestructive, "allow_comments", cfg.App.AllowComments,
 		"allow_repos", cfg.Provider.AllowRepos)
 
 	return &System{Config: cfg, Domain: domain, Server: server, Tools: names}, nil

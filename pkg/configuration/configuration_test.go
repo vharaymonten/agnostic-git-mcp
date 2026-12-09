@@ -35,6 +35,7 @@ limits:
 
 	cfg, err := load(path, env(map[string]string{
 		"AGM_READ_ONLY":       "false",
+		"AGM_ALLOW_COMMENTS":  "true",
 		"BITBUCKET_EMAIL":     "dev@example.com",
 		"BITBUCKET_API_TOKEN": "tok",
 	}))
@@ -42,6 +43,7 @@ limits:
 
 	assert.Equal(t, TransportHTTP, cfg.App.Transport)
 	assert.False(t, cfg.App.ReadOnly, "env false must override file true")
+	assert.True(t, cfg.App.AllowComments)
 	assert.Equal(t, []string{"acme/*"}, cfg.Provider.AllowRepos)
 	assert.Equal(t, "acme", cfg.Provider.Bitbucket.Workspace)
 	assert.Equal(t, 10, cfg.Limits.PageSize)

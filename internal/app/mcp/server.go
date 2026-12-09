@@ -22,10 +22,10 @@ const instructions = `Tools for git hosting (Bitbucket today; GitHub and GitLab 
 - Review a large pull request with get_pull_request_diffstat first, then get_pull_request_diff per path.
 - Inline comments must target a changed file; side new is the line in the new version.
 - Bitbucket cannot delete pull requests: close_pull_request declines them. There is no git push: create_commit writes files as a new commit.
-- Write and destructive tools may be disabled by the server's read_only and allow_destructive settings.`
+- Write and destructive tools may be disabled by the server's read_only and allow_destructive settings; allow_comments keeps the comment tools on in read-only mode.`
 
 // NewServer builds the MCP server with every tool registered.
-func NewServer(h *tool.Handler, readOnly bool) (*sdk.Server, []string) {
+func NewServer(h *tool.Handler, access tool.Access) (*sdk.Server, []string) {
 	s := sdk.NewServer(&sdk.Implementation{
 		Name:    constant.ServerName,
 		Title:   "Agnostic Git",
@@ -34,7 +34,7 @@ func NewServer(h *tool.Handler, readOnly bool) (*sdk.Server, []string) {
 		Instructions: instructions,
 		Logger:       slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
 	})
-	names := h.Register(s, readOnly)
+	names := h.Register(s, access)
 	return s, names
 }
 

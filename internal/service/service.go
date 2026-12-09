@@ -29,6 +29,7 @@ func New(cfg *configuration.Schema, p provider.ProviderItf) *Domain {
 	guarded := Guard(p, Policy{
 		ReadOnly:         cfg.App.ReadOnly,
 		AllowDestructive: cfg.App.AllowDestructive,
+		AllowComments:    cfg.App.AllowComments,
 		AllowRepos:       cfg.Provider.AllowRepos,
 	})
 	pager := pager{def: cfg.Limits.PageSize, max: cfg.Limits.MaxPageSize}
