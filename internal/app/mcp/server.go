@@ -16,12 +16,12 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const instructions = `Tools for git hosting (Bitbucket today; GitHub and GitLab later) with one neutral vocabulary.
-- repository is workspace/repo; a bare name uses the configured default workspace.
+const instructions = `Tools for git hosting (Bitbucket and Azure DevOps today; GitHub and GitLab later) with one neutral vocabulary.
+- repository is owner/repo: workspace/repo on Bitbucket, organization/project/repo on Azure DevOps; a bare name uses the configured default owner.
 - Lists are paged: pass next_cursor back as cursor. Long files and diffs are sliced: pass next_offset back as offset.
 - Review a large pull request with get_pull_request_diffstat first, then get_pull_request_diff per path.
 - Inline comments must target a changed file; side new is the line in the new version.
-- Bitbucket cannot delete pull requests: close_pull_request declines them. There is no git push: create_commit writes files as a new commit.
+- Pull requests cannot be deleted: close_pull_request declines them on Bitbucket and abandons them on Azure DevOps. There is no git push: create_commit writes files as a new commit.
 - Write and destructive tools may be disabled by the server's read_only and allow_destructive settings; allow_comments keeps the comment tools on in read-only mode.`
 
 // NewServer builds the MCP server with every tool registered.

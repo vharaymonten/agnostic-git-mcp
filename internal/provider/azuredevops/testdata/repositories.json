@@ -1,0 +1,10 @@
+{
+  "value": [
+    {"id": "r1", "name": "api", "defaultBranch": "refs/heads/main", "webUrl": "https://dev.azure.com/acme/web/_git/api",
+     "project": {"id": "p1", "name": "web", "visibility": "private", "lastUpdateTime": "2026-03-01T09:00:00Z"}},
+    {"id": "r2", "name": "infra", "defaultBranch": "refs/heads/master",
+     "project": {"id": "p2", "name": "ops", "visibility": "public", "lastUpdateTime": "2026-03-05T09:00:00Z"}},
+    {"id": "r3", "name": "empty", "project": {"id": "p2", "name": "ops", "visibility": "public", "lastUpdateTime": "0001-01-01T00:00:00"}}
+  ],
+  "count": 3
+}

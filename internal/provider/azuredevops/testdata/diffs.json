@@ -1,0 +1,14 @@
+{
+  "allChangesIncluded": true,
+  "changeCounts": {"Edit": 2, "Add": 1, "Delete": 1},
+  "changes": [
+    {"item": {"gitObjectType": "tree", "path": "/client", "isFolder": true}, "changeType": "edit"},
+    {"item": {"objectId": "aa02", "originalObjectId": "aa01", "gitObjectType": "blob", "path": "/client/retry.go"}, "changeType": "edit"},
+    {"item": {"objectId": "bb01", "gitObjectType": "blob", "path": "/client/backoff.go"}, "changeType": "add"},
+    {"item": {"originalObjectId": "cc01", "gitObjectType": "blob", "path": "/client/old.go"}, "changeType": "delete"},
+    {"item": {"objectId": "dd01", "originalObjectId": "dd01", "gitObjectType": "blob", "path": "/docs/guide.md"}, "sourceServerItem": "/docs/howto.md", "changeType": "rename"}
+  ],
+  "commonCommit": "2222222222222222222222222222222222222222",
+  "aheadCount": 2,
+  "behindCount": 0
+}

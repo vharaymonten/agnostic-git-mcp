@@ -44,6 +44,7 @@ func (p *Provider) Name() string { return "bitbucket" }
 // Capabilities reports what Bitbucket Cloud supports.
 func (p *Provider) Capabilities() provider.Capabilities {
 	return provider.Capabilities{
+		RepoFormat:        "workspace/repo",
 		DeletePullRequest: false,
 		AsyncMerge:        true,
 		CodeSearch:        true,

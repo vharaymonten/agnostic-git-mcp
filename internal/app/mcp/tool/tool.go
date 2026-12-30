@@ -28,7 +28,7 @@ type Handler struct {
 	maxChars     int
 }
 
-// New builds a handler. defaultOwner is used when a repository is given without a workspace.
+// New builds a handler. defaultOwner is used when a repository is given without an owner.
 func New(d *service.Domain, defaultOwner string, maxChars int) *Handler {
 	return &Handler{d: d, defaultOwner: defaultOwner, maxChars: maxChars}
 }
@@ -135,7 +135,7 @@ func (h *Handler) render(out any) string {
 }
 
 func (h *Handler) repo(s string) (entity.RepoRef, error) {
-	return entity.ParseRepoRef(s, h.defaultOwner)
+	return entity.ResolveRepoRef(s, h.defaultOwner, h.d.Capabilities.RepoFormat)
 }
 
 func (h *Handler) owner(s string) (string, error) {
@@ -143,7 +143,7 @@ func (h *Handler) owner(s string) (string, error) {
 		return s, nil
 	}
 	if h.defaultOwner == "" {
-		return "", errorx.E(errorx.CodeInvalid, errorx.Message("workspace is required (no default workspace is configured)"))
+		return "", errorx.E(errorx.CodeInvalid, errorx.Message("workspace (owner) is required: no default owner is configured"))
 	}
 	return h.defaultOwner, nil
 }

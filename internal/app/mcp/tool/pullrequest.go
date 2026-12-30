@@ -120,7 +120,7 @@ func (h *Handler) registerPullRequest(r *registrar) {
 		})
 
 	add(r, "close_pull_request", "Close pull request",
-		"Close a pull request without merging. On Bitbucket this declines it; pull requests cannot be deleted there. "+
+		"Close a pull request without merging: Bitbucket declines it, Azure DevOps abandons it. Pull requests cannot be deleted. "+
 			"Destructive: needs allow_destructive.",
 		kindDestructive, func(ctx context.Context, in dto.ClosePullRequestInput) (any, error) {
 			repo, err := h.repo(in.Repository)

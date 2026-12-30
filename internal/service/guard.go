@@ -34,20 +34,38 @@ func (p Policy) allows(repo entity.RepoRef) bool {
 	return false
 }
 
-// allowsOwner reports whether any repository of owner could be allowed.
+// allowsOwner reports whether any repository under owner could be allowed. owner may be a
+// leading part of a pattern's owner: "org" is allowed by "org/project/*", because listing
+// the organization can still reach that project.
 func (p Policy) allowsOwner(owner string) bool {
-	owner = strings.ToLower(owner)
+	segs := strings.Split(strings.ToLower(strings.Trim(owner, "/")), "/")
 	for _, pat := range p.AllowRepos {
 		pat = strings.ToLower(strings.TrimSpace(pat))
 		if pat == "*" {
 			return true
 		}
-		o, _, _ := strings.Cut(pat, "/")
-		if ok, _ := path.Match(o, owner); ok {
+		patSegs := strings.Split(pat, "/")
+		if len(patSegs) <= len(segs) {
+			continue // the last pattern segment is the repository name
+		}
+		matched := true
+		for i, s := range segs {
+			if ok, _ := path.Match(patSegs[i], s); !ok {
+				matched = false
+				break
+			}
+		}
+		if matched {
 			return true
 		}
 	}
 	return false
+}
+
+// repoOf parses a full name such as "acme/api" or "org/project/repo" back into a RepoRef.
+func repoOf(fullName string) (entity.RepoRef, bool) {
+	r, err := entity.ParseRepoRef(fullName, "")
+	return r, err == nil
 }
 
 func (p Policy) checkRepo(repo entity.RepoRef) error {
@@ -126,15 +144,21 @@ type guardRepos struct {
 
 func (g *guardRepos) List(ctx context.Context, owner, query string, pg entity.PageRequest) ([]*entity.Repository, *entity.Page, error) {
 	if !g.pol.allowsOwner(owner) {
-		return nil, nil, errorx.E(errorx.CodePermission, errorx.Message("workspace "+owner+" is not in the server's allow_repos list"))
+		return nil, nil, errorx.E(errorx.CodePermission, errorx.Message(owner+" is not in the server's allow_repos list"))
 	}
 	repos, page, err := g.next.List(ctx, owner, query, pg)
 	if err != nil {
 		return nil, nil, err
 	}
+	// The full name, not owner/name, decides: listing an Azure DevOps organization returns
+	// repositories from every project in it.
 	out := repos[:0]
 	for _, r := range repos {
-		if g.pol.allows(entity.RepoRef{Owner: owner, Name: r.Name}) {
+		ref, ok := repoOf(r.FullName)
+		if !ok {
+			ref = entity.RepoRef{Owner: owner, Name: r.Name}
+		}
+		if g.pol.allows(ref) {
 			out = append(out, r)
 		}
 	}
@@ -371,7 +395,7 @@ func (g *guardContent) FileHistory(ctx context.Context, repo entity.RepoRef, ref
 // SearchCode runs across an owner, so hits from repositories outside the allowlist are dropped.
 func (g *guardContent) SearchCode(ctx context.Context, owner, query string, pg entity.PageRequest) ([]*entity.SearchHit, *entity.Page, error) {
 	if !g.pol.allowsOwner(owner) {
-		return nil, nil, errorx.E(errorx.CodePermission, errorx.Message("workspace "+owner+" is not in the server's allow_repos list"))
+		return nil, nil, errorx.E(errorx.CodePermission, errorx.Message(owner+" is not in the server's allow_repos list"))
 	}
 	hits, page, err := g.next.SearchCode(ctx, owner, query, pg)
 	if err != nil {
@@ -379,8 +403,7 @@ func (g *guardContent) SearchCode(ctx context.Context, owner, query string, pg e
 	}
 	out := hits[:0]
 	for _, h := range hits {
-		o, n, ok := strings.Cut(h.Repository, "/")
-		if ok && g.pol.allows(entity.RepoRef{Owner: o, Name: n}) {
+		if ref, ok := repoOf(h.Repository); ok && g.pol.allows(ref) {
 			out = append(out, h)
 		}
 	}

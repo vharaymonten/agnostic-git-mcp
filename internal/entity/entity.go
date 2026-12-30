@@ -3,14 +3,15 @@
 package entity
 
 import (
+	"slices"
 	"strings"
 	"time"
 
 	"agnostic-git-mcp/pkg/errorx"
 )
 
-// RepoRef identifies a repository. Owner is the Bitbucket workspace, GitHub owner or
-// GitLab namespace.
+// RepoRef identifies a repository. Owner is the Bitbucket workspace, the Azure DevOps
+// organization/project, the GitHub owner or the GitLab namespace, so it may contain "/".
 type RepoRef struct {
 	Owner string `json:"owner"`
 	Name  string `json:"name"`
@@ -19,24 +20,57 @@ type RepoRef struct {
 // String returns "owner/name".
 func (r RepoRef) String() string { return r.Owner + "/" + r.Name }
 
-// ParseRepoRef parses "owner/name", or "name" when defaultOwner is set.
+// ParseRepoRef parses "owner/name", or "name" when defaultOwner is set. The name is the
+// last segment and the owner is everything before it, so "org/project/repo" has owner
+// "org/project". Whether an owner has the right number of segments is the provider's call.
 func ParseRepoRef(s, defaultOwner string) (RepoRef, error) {
 	s = strings.Trim(strings.TrimSpace(s), "/")
 	if s == "" {
-		return RepoRef{}, errorx.E(errorx.CodeInvalid, errorx.Message("repository is required, as workspace/repo"))
+		return RepoRef{}, errorx.E(errorx.CodeInvalid, errorx.Message("repository is required, as owner/repo"))
 	}
-	owner, name, found := strings.Cut(s, "/")
-	if !found {
+	i := strings.LastIndex(s, "/")
+	if i < 0 {
 		if defaultOwner == "" {
 			return RepoRef{}, errorx.E(errorx.CodeInvalid,
-				errorx.Message("repository must be workspace/repo (no default workspace is configured)"))
+				errorx.Message("repository must be owner/repo (no default owner is configured)"))
 		}
 		return RepoRef{Owner: defaultOwner, Name: s}, nil
 	}
-	if owner == "" || name == "" || strings.Contains(name, "/") {
-		return RepoRef{}, errorx.E(errorx.CodeInvalid, errorx.Message("repository must be workspace/repo, got "+s))
+	owner, name := s[:i], s[i+1:]
+	if name == "" || slices.Contains(strings.Split(owner, "/"), "") {
+		return RepoRef{}, errorx.E(errorx.CodeInvalid, errorx.Message("repository must be owner/repo, got "+s))
 	}
 	return RepoRef{Owner: owner, Name: name}, nil
+}
+
+// ResolveRepoRef parses s for a host whose full names look like format, such as
+// "organization/project/repo". A shorter name takes its missing leading parts from
+// defaultOwner, so with default owner "acme" both "web/api" and, with "acme/web", "api"
+// become "acme/web/api". An empty format falls back to ParseRepoRef.
+func ResolveRepoRef(s, defaultOwner, format string) (RepoRef, error) {
+	if format == "" {
+		return ParseRepoRef(s, defaultOwner)
+	}
+	want := strings.Count(format, "/") + 1
+	s = strings.Trim(strings.TrimSpace(s), "/")
+	if s == "" {
+		return RepoRef{}, errorx.E(errorx.CodeInvalid, errorx.Message("repository is required, as "+format))
+	}
+	segs := strings.Split(s, "/")
+	if missing := want - len(segs); missing > 0 && defaultOwner != "" {
+		def := strings.Split(strings.Trim(defaultOwner, "/"), "/")
+		if len(def) >= missing {
+			segs = append(append([]string{}, def[:missing]...), segs...)
+		}
+	}
+	if len(segs) != want || slices.Contains(segs, "") {
+		hint := "repository must be " + format + ", got " + s
+		if len(segs) < want {
+			hint += " (no default owner covers the missing part)"
+		}
+		return RepoRef{}, errorx.E(errorx.CodeInvalid, errorx.Message(hint))
+	}
+	return RepoRef{Owner: strings.Join(segs[:want-1], "/"), Name: segs[want-1]}, nil
 }
 
 // PageRequest asks for one page. Cursor is opaque and comes from a previous Page.Next.

@@ -83,6 +83,8 @@ func TestPolicy_Allows(t *testing.T) {
 		{name: "case insensitive", patterns: []string{"ACME/API"}, repo: acme, want: true},
 		{name: "other owner", patterns: []string{"other/*"}, repo: acme, want: false},
 		{name: "empty list denies", patterns: nil, repo: acme, want: false},
+		{name: "nested owner", patterns: []string{"org/*/*"}, repo: entity.RepoRef{Owner: "org/web", Name: "api"}, want: true},
+		{name: "star does not cross a slash", patterns: []string{"org/*"}, repo: entity.RepoRef{Owner: "org/web", Name: "api"}, want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -190,6 +192,40 @@ func TestGuard_Modes(t *testing.T) {
 			assert.Contains(t, errorx.GetMessage(err), tt.wantErr)
 		})
 	}
+}
+
+func TestPolicy_AllowsOwner(t *testing.T) {
+	tests := []struct {
+		name     string
+		patterns []string
+		owner    string
+		want     bool
+	}{
+		{name: "workspace", patterns: []string{"acme/*"}, owner: "acme", want: true},
+		{name: "other workspace", patterns: []string{"acme/*"}, owner: "other", want: false},
+		{name: "organization of a project pattern", patterns: []string{"org/web/*"}, owner: "org", want: true},
+		{name: "project of a project pattern", patterns: []string{"org/*/*"}, owner: "org/web", want: true},
+		{name: "other project", patterns: []string{"org/web/*"}, owner: "org/ops", want: false},
+		{name: "a two-part pattern names a repo, not a project", patterns: []string{"org/web"}, owner: "org/web", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, Policy{AllowRepos: tt.patterns}.allowsOwner(tt.owner))
+		})
+	}
+}
+
+// TestGuard_ListFiltersByFullName covers an Azure DevOps organization listing, whose
+// repositories sit in different projects under one owner.
+func TestGuard_ListFiltersByFullName(t *testing.T) {
+	m := newMocks(t)
+	m.repos.EXPECT().List(gomock.Any(), "org", "", gomock.Any()).Return([]*entity.Repository{
+		{FullName: "org/web/api", Name: "api"}, {FullName: "org/ops/api", Name: "api"},
+	}, &entity.Page{}, nil)
+	repos, _, err := Guard(m.p, Policy{AllowRepos: []string{"org/web/*"}}).Repositories().List(context.Background(), "org", "", entity.PageRequest{})
+	require.NoError(t, err)
+	require.Len(t, repos, 1)
+	assert.Equal(t, "org/web/api", repos[0].FullName)
 }
 
 func TestGuard_SearchFiltersHits(t *testing.T) {

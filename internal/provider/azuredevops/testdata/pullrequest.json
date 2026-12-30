@@ -1,0 +1,29 @@
+{
+  "repository": {
+    "id": "8f1c0d52-0a4e-4d7b-9a51-2f0c6a1e3b10",
+    "name": "api",
+    "project": {"id": "4b2a9e77-1c3d-4f60-8e21-7d9a0b5c6e42", "name": "web", "visibility": "private"},
+    "webUrl": "https://dev.azure.com/acme/web/_git/api"
+  },
+  "pullRequestId": 42,
+  "codeReviewId": 42,
+  "status": "active",
+  "createdBy": {"displayName": "Ana Dev", "id": "a1a1a1a1-0000-4000-8000-000000000001", "uniqueName": "ana@example.com"},
+  "creationDate": "2026-03-02T10:15:00.1234567Z",
+  "title": "Add retry to the client",
+  "description": "Retries on 429 and 5xx.",
+  "sourceRefName": "refs/heads/feature/retry",
+  "targetRefName": "refs/heads/main",
+  "mergeStatus": "succeeded",
+  "isDraft": false,
+  "lastMergeSourceCommit": {"commitId": "1111111111111111111111111111111111111111"},
+  "lastMergeTargetCommit": {"commitId": "2222222222222222222222222222222222222222"},
+  "lastMergeCommit": {"commitId": "3333333333333333333333333333333333333333"},
+  "reviewers": [
+    {"displayName": "Bo Lee", "id": "b2b2b2b2-0000-4000-8000-000000000002", "uniqueName": "bo@example.com", "vote": 10},
+    {"displayName": "Cy Tan", "id": "c3c3c3c3-0000-4000-8000-000000000003", "uniqueName": "cy@example.com", "vote": 0},
+    {"displayName": "Di Ng", "id": "d4d4d4d4-0000-4000-8000-000000000004", "uniqueName": "di@example.com", "vote": -5}
+  ],
+  "completionOptions": {"deleteSourceBranch": true, "mergeStrategy": "squash"},
+  "supportsIterations": true
+}

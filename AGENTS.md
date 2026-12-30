@@ -10,7 +10,9 @@ provider-neutral set of tools over git hosting platforms. One tool, such as
 GitHub or GitLab.
 
 - **Provider 1: Bitbucket Cloud** (REST API 2.0, `https://api.bitbucket.org/2.0`). Build this first.
-- Provider 2: GitHub. Provider 3: GitLab. Both come later. Design every interface so they can
+- **Provider 2: Azure DevOps Services** (REST API 7.1, `https://dev.azure.com`) is in `internal/provider/azuredevops`.
+  Repositories are `organization/project/repo`; `RepoRef.Owner` holds `organization/project`.
+- Provider 3: GitHub. Provider 4: GitLab. Both come later. Design every interface so they can
   be added **without changing tool or service code**, only by adding a new package
   under `internal/provider/`.
 

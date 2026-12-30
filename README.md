@@ -2,16 +2,18 @@
 
 An MCP server in Go that gives Claude Code (or any MCP client) one set of git hosting tools:
 pull requests, inline and general comments, reviews, merges, commits, branches, files and code search.
-Bitbucket Cloud is supported today. GitHub and GitLab plug in later as new packages under
-`internal/provider/`, with no changes to tools or services.
+Bitbucket Cloud and Azure DevOps Services are supported today. GitHub and GitLab plug in later as
+new packages under `internal/provider/`, with no changes to tools or services.
 
-The server calls the Bitbucket REST API 2.0 directly with `net/http`. It uses no host SDK.
+The server calls the Bitbucket REST API 2.0 and the Azure DevOps REST API 7.1 directly with
+`net/http`. It uses no host SDK. One server talks to one provider, chosen by `AGM_PROVIDER`
+(`bitbucket` by default, or `azuredevops`).
 
 ## Quick start
 
 ```sh
 make build                 # bin/agnostic-git-mcp
-make test                  # unit + end-to-end tests (fake Bitbucket, no network)
+make test                  # unit + end-to-end tests (fake hosts, no network)
 make install               # go install into $(go env GOPATH)/bin
 make run                   # stdio server; make run TRANSPORT=http serves http://127.0.0.1:8765/mcp
 make help                  # every target
@@ -24,6 +26,63 @@ export BITBUCKET_EMAIL=you@example.com
 export BITBUCKET_API_TOKEN=...          # Atlassian API token, scopes listed under "Token access" below
 export BITBUCKET_WORKSPACE=acme         # lets tools accept "repo" instead of "acme/repo"
 # or: BITBUCKET_AUTH_TYPE=access_token BITBUCKET_ACCESS_TOKEN=...   (workspace/project/repo access token)
+```
+
+## Azure DevOps
+
+Set `AGM_PROVIDER=azuredevops`. Repositories are `organization/project/repo`, for example
+`contoso/web/api`; a repository name with spaces is written as it is.
+
+```sh
+export AGM_PROVIDER=azuredevops
+export AZURE_DEVOPS_ORGANIZATIONS=contoso,fabrikam   # first one is the default owner
+export AZURE_DEVOPS_PROJECT=web         # optional: lets tools accept "repo" alone
+export ENTRA_TENANT_ID=... ENTRA_APPLICATION_ID=... ENTRA_CLIENT_SECRET=...
+# or: AZURE_DEVOPS_AUTH_TYPE=pat AZURE_DEVOPS_PAT=...
+```
+
+**Service principal (the default).** The server gets tokens from Microsoft Entra ID with the
+client credentials flow and renews them before they expire. Register an app in the Entra admin
+center and create a client secret. Then, in each Azure DevOps organization, add the app under
+**Organization settings > Users** with **Basic** access (Stakeholder can't read code), and add it
+to the projects it should see: **Readers** for read-only use, **Contributors** for writes. Until
+it's added, every call fails with "the identity is not a user of organization ...".
+
+**Personal access token.** Set `AZURE_DEVOPS_AUTH_TYPE=pat` and `AZURE_DEVOPS_PAT`. Scopes:
+**Code: Read** for read tools, **Code: Read & write** for write tools.
+
+`AZURE_DEVOPS_ORGANIZATIONS` limits the organizations the server will call. Leave it empty to
+allow any organization the credentials can open. To limit repositories within them, use
+`AGM_ALLOW_REPOS` with three-part patterns such as `contoso/*/*` or
+`contoso/web/*`. A `*` never matches across a `/`.
+
+Azure DevOps specifics:
+- `close_pull_request` abandons the pull request. A message is posted as a comment first.
+- `merge_pull_request` completes the pull request: `merge_commit` is a no-fast-forward merge,
+  `squash` is squash, and `fast_forward` is rebase and fast-forward. Completion runs in the
+  background, so the tool polls until it finishes or returns `pending`. Branch policies apply.
+- `review_pull_request` votes as the service principal: approve (10), request changes
+  (waiting for author, -5), or reset (0).
+- Reviewers can be given as user ids (GUIDs) or email addresses.
+- Comment ids combine the thread and the comment: comment 3 of thread 138 is `1380003`.
+- Diffs are built by the server from the two versions of each changed file, because the API
+  has no patch endpoint. They apply with `git apply`. Files over 1 MB are listed without content,
+  and new or deleted files are shown with mode 100644.
+- `search_code` needs the Code Search extension in the organization. While Code Search is still
+  indexing, the tool says so; `mode: path` works without it.
+- `list_commits` without a revision lists the default branch, not every branch.
+
+Repositories can also be named `project/repo`, which uses the first organization in
+`AZURE_DEVOPS_ORGANIZATIONS`, or just `repo` when `AZURE_DEVOPS_PROJECT` is set.
+
+To check real organizations, run the read-only integration tests. The first calls every read tool
+through MCP; the second calls the provider directly on one repository and pull request:
+
+```sh
+AGM_ENV_FILE=$PWD/.env AZDO_IT_ORGS=org1,org2 \
+  go test -tags integration -run Integration -v ./internal/app/mcp/tool/
+AGM_ENV_FILE=$PWD/.env AZDO_IT_REPO=org/project/repo AZDO_IT_PR=42 \
+  go test -tags integration -run Integration -v ./internal/provider/azuredevops/
 ```
 
 ## Token access
@@ -144,10 +203,10 @@ Bitbucket specifics:
 cmd/agnostic-git-mcp     cobra CLI: serve, tools, version
 internal/app             composition root; app/mcp = server + transports; app/mcp/tool = one handler per tool
 internal/service         use cases + guard decorator (read-only, destructive, allowlist)
-internal/provider        ProviderItf (the agnostic seam); provider/bitbucket = REST client, models, mappers
+internal/provider        ProviderItf (the agnostic seam); provider/bitbucket, provider/azuredevops = REST client, models, mappers
 internal/entity, dto     neutral models; tool inputs/outputs
 internal/mock            mockgen output (make mock)
-pkg/                     errorx, logx (stderr), configuration, ptr
+pkg/                     errorx, logx (stderr), configuration, ptr, unidiff (unified diffs for hosts without a patch API)
 ```
 
 Coding conventions for contributors and agents are in [AGENTS.md](AGENTS.md).

@@ -21,10 +21,22 @@ const (
 	TransportHTTP  = "http"
 )
 
+// Provider names, the values of provider.default.
+const (
+	ProviderBitbucket   = "bitbucket"
+	ProviderAzureDevOps = "azuredevops"
+)
+
 // Bitbucket auth types.
 const (
 	AuthAPIToken    = "api_token"
 	AuthAccessToken = "access_token"
+)
+
+// Azure DevOps auth types.
+const (
+	AuthServicePrincipal = "service_principal"
+	AuthPAT              = "pat"
 )
 
 // Schema is the full configuration.
@@ -54,9 +66,10 @@ type Log struct {
 
 // Provider holds git host settings.
 type Provider struct {
-	Default    string    `mapstructure:"default"`
-	AllowRepos []string  `mapstructure:"allow_repos"`
-	Bitbucket  Bitbucket `mapstructure:"bitbucket"`
+	Default     string      `mapstructure:"default"`
+	AllowRepos  []string    `mapstructure:"allow_repos"`
+	Bitbucket   Bitbucket   `mapstructure:"bitbucket"`
+	AzureDevOps AzureDevOps `mapstructure:"azuredevops"`
 }
 
 // Bitbucket holds Bitbucket Cloud settings. Email and tokens come from env only.
@@ -68,6 +81,27 @@ type Bitbucket struct {
 	Email       string        `mapstructure:"-"`
 	APIToken    string        `mapstructure:"-"`
 	AccessToken string        `mapstructure:"-"`
+}
+
+// AzureDevOps holds Azure DevOps Services settings. Secrets come from env only.
+// Repositories are addressed as organization/project/repo.
+type AzureDevOps struct {
+	BaseURL      string `mapstructure:"base_url"`
+	SearchURL    string `mapstructure:"search_url"`
+	IdentityURL  string `mapstructure:"identity_url"`
+	AuthorityURL string `mapstructure:"authority_url"`
+	AuthType     string `mapstructure:"auth_type"`
+	// Organizations the server may reach. Empty allows every organization the credentials
+	// can open. The first one is the default for list_repositories and search_code.
+	Organizations []string `mapstructure:"organizations"`
+	// Project is a default project in the first organization, so a bare repo name works.
+	Project string        `mapstructure:"project"`
+	Timeout time.Duration `mapstructure:"timeout"`
+	// TenantID, ClientID and ClientSecret are a Microsoft Entra ID service principal.
+	TenantID     string `mapstructure:"-"`
+	ClientID     string `mapstructure:"-"`
+	ClientSecret string `mapstructure:"-"`
+	PAT          string `mapstructure:"-"`
 }
 
 // Limits caps what one tool call can return. MaxResultChars stays under Claude Code's
@@ -90,12 +124,20 @@ func Default() *Schema {
 			Log:       Log{Level: "info"},
 		},
 		Provider: Provider{
-			Default:    "bitbucket",
+			Default:    ProviderBitbucket,
 			AllowRepos: []string{"*"},
 			Bitbucket: Bitbucket{
 				BaseURL:  "https://api.bitbucket.org/2.0",
 				AuthType: AuthAPIToken,
 				Timeout:  30 * time.Second,
+			},
+			AzureDevOps: AzureDevOps{
+				BaseURL:      "https://dev.azure.com",
+				SearchURL:    "https://almsearch.dev.azure.com",
+				IdentityURL:  "https://vssps.dev.azure.com",
+				AuthorityURL: "https://login.microsoftonline.com",
+				AuthType:     AuthServicePrincipal,
+				Timeout:      30 * time.Second,
 			},
 		},
 		Limits: Limits{
@@ -247,6 +289,18 @@ func applyEnv(cfg *Schema, lookup func(string) (string, bool)) error {
 	str("BITBUCKET_EMAIL", &cfg.Provider.Bitbucket.Email)
 	str("BITBUCKET_API_TOKEN", &cfg.Provider.Bitbucket.APIToken)
 	str("BITBUCKET_ACCESS_TOKEN", &cfg.Provider.Bitbucket.AccessToken)
+
+	az := &cfg.Provider.AzureDevOps
+	str("AZURE_DEVOPS_BASE_URL", &az.BaseURL)
+	str("AZURE_DEVOPS_AUTH_TYPE", &az.AuthType)
+	if v, ok := lookup("AZURE_DEVOPS_ORGANIZATIONS"); ok && v != "" {
+		az.Organizations = splitList(v)
+	}
+	str("AZURE_DEVOPS_PROJECT", &az.Project)
+	str("AZURE_DEVOPS_PAT", &az.PAT)
+	str("ENTRA_TENANT_ID", &az.TenantID)
+	str("ENTRA_APPLICATION_ID", &az.ClientID)
+	str("ENTRA_CLIENT_SECRET", &az.ClientSecret)
 	return nil
 }
 
@@ -258,13 +312,24 @@ func (s *Schema) Validate() error {
 	default:
 		return errorx.E(errorx.CodeConfig, errorx.Message("app.transport must be stdio or http"))
 	}
-	if s.Provider.Default != "bitbucket" {
-		return errorx.E(errorx.CodeConfig, errorx.Message("provider.default: only bitbucket is supported for now"))
-	}
-	switch s.Provider.Bitbucket.AuthType {
-	case AuthAPIToken, AuthAccessToken:
+	switch s.Provider.Default {
+	case ProviderBitbucket:
+		switch s.Provider.Bitbucket.AuthType {
+		case AuthAPIToken, AuthAccessToken:
+		default:
+			return errorx.E(errorx.CodeConfig, errorx.Message("provider.bitbucket.auth_type must be api_token or access_token"))
+		}
+	case ProviderAzureDevOps:
+		switch s.Provider.AzureDevOps.AuthType {
+		case AuthServicePrincipal, AuthPAT:
+		default:
+			return errorx.E(errorx.CodeConfig, errorx.Message("provider.azuredevops.auth_type must be service_principal or pat"))
+		}
+		if s.Provider.AzureDevOps.Project != "" && len(s.Provider.AzureDevOps.Organizations) == 0 {
+			return errorx.E(errorx.CodeConfig, errorx.Message("provider.azuredevops.project needs provider.azuredevops.organizations"))
+		}
 	default:
-		return errorx.E(errorx.CodeConfig, errorx.Message("provider.bitbucket.auth_type must be api_token or access_token"))
+		return errorx.E(errorx.CodeConfig, errorx.Message("provider.default must be bitbucket or azuredevops"))
 	}
 	if s.Limits.PageSize <= 0 || s.Limits.MaxPageSize < s.Limits.PageSize {
 		return errorx.E(errorx.CodeConfig, errorx.Message("limits.page_size must be > 0 and <= limits.max_page_size"))
@@ -281,6 +346,26 @@ func (b Bitbucket) HasCredentials() bool {
 		return b.AccessToken != ""
 	}
 	return b.Email != "" && b.APIToken != ""
+}
+
+// HasCredentials reports whether the configured Azure DevOps auth type has its secrets set.
+func (a AzureDevOps) HasCredentials() bool {
+	if a.AuthType == AuthPAT {
+		return a.PAT != ""
+	}
+	return a.TenantID != "" && a.ClientID != "" && a.ClientSecret != ""
+}
+
+// DefaultOwner is the owner a bare name resolves against: organization/project when a
+// project is set, otherwise the first organization, otherwise empty.
+func (a AzureDevOps) DefaultOwner() string {
+	if len(a.Organizations) == 0 {
+		return ""
+	}
+	if a.Project != "" {
+		return a.Organizations[0] + "/" + a.Project
+	}
+	return a.Organizations[0]
 }
 
 func splitList(v string) []string {
