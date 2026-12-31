@@ -165,7 +165,7 @@ make tools         # install golangci-lint and lefthook, set up the pre-commit h
 ```
 
 Give every new Makefile target a `# description` comment so `make help` lists it. The module path is
-`agnostic-git-mcp`; to change it, update `go.mod`, the imports and the Makefile's `MODULE`.
+`github.com/vharaymonten/agnostic-git-mcp`; to change it, update `go.mod`, the imports and the Makefile's `MODULE`.
 
 ## Don'ts
 

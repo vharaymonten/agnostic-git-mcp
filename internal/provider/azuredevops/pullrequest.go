@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"agnostic-git-mcp/internal/entity"
-	"agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 )
 
 type pullRequestAPI struct {

@@ -1,10 +1,10 @@
 package bitbucket
 
 import (
-	"agnostic-git-mcp/internal/constant"
-	"agnostic-git-mcp/pkg/configuration"
-	"agnostic-git-mcp/pkg/errorx"
-	"agnostic-git-mcp/pkg/oauthx"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/constant"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/oauthx"
 )
 
 // OAuthConfig describes the Bitbucket sign-in, or says which settings are missing.

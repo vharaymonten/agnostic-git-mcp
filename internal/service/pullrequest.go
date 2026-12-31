@@ -5,9 +5,9 @@ import (
 	"slices"
 	"time"
 
-	"agnostic-git-mcp/internal/entity"
-	"agnostic-git-mcp/internal/provider"
-	"agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/provider"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 )
 
 const (

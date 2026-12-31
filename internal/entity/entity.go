@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 )
 
 // RepoRef identifies a repository. Owner is the Bitbucket workspace, the Azure DevOps

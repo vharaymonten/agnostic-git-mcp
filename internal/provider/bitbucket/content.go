@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agnostic-git-mcp/internal/entity"
-	"agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 )
 
 type contentAPI struct {

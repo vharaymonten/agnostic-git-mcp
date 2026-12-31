@@ -3,7 +3,7 @@ package provider
 import (
 	"net/http"
 
-	"agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 )
 
 // ErrNotSupported builds the error a provider returns for an operation its host lacks.

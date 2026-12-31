@@ -12,14 +12,14 @@ import (
 	"sync"
 	"testing"
 
-	appmcp "agnostic-git-mcp/internal/app/mcp"
-	"agnostic-git-mcp/internal/app/mcp/tool"
-	"agnostic-git-mcp/internal/provider/azuredevops"
-	"agnostic-git-mcp/internal/service"
-	"agnostic-git-mcp/pkg/configuration"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	appmcp "github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp/tool"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/provider/azuredevops"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/service"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
 )
 
 const (

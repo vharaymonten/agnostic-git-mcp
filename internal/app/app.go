@@ -5,16 +5,16 @@ package app
 import (
 	"context"
 
-	"agnostic-git-mcp/internal/app/mcp"
-	"agnostic-git-mcp/internal/app/mcp/tool"
-	"agnostic-git-mcp/internal/provider"
-	"agnostic-git-mcp/internal/provider/azuredevops"
-	"agnostic-git-mcp/internal/provider/bitbucket"
-	"agnostic-git-mcp/internal/service"
-	"agnostic-git-mcp/pkg/configuration"
-	"agnostic-git-mcp/pkg/errorx"
-	"agnostic-git-mcp/pkg/logx"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp/tool"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/provider"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/provider/azuredevops"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/provider/bitbucket"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/service"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/logx"
 )
 
 // System holds the running application's dependencies.

@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"agnostic-git-mcp/pkg/errorx"
 	"github.com/stretchr/testify/assert"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 )
 
 func TestErrorText(t *testing.T) {

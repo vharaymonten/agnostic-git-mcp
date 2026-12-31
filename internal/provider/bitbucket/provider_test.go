@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"agnostic-git-mcp/internal/entity"
-	"agnostic-git-mcp/pkg/configuration"
-	"agnostic-git-mcp/pkg/errorx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 	"github.com/zalando/go-keyring"
 )
 

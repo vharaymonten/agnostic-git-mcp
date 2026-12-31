@@ -3,8 +3,8 @@ package tool
 import (
 	"context"
 
-	"agnostic-git-mcp/internal/dto"
-	"agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/dto"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
 )
 
 func (h *Handler) registerPullRequest(r *registrar) {

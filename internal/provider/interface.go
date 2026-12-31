@@ -7,7 +7,7 @@ package provider
 import (
 	"context"
 
-	"agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
 )
 
 // ProviderItf is one git host.

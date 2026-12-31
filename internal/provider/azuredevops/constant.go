@@ -3,7 +3,7 @@ package azuredevops
 import (
 	"time"
 
-	"agnostic-git-mcp/pkg/configuration"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
 )
 
 // repoFormat names the parts of a full repository name.

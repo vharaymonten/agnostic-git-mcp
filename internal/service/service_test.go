@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"agnostic-git-mcp/internal/entity"
-	"agnostic-git-mcp/internal/mock"
-	"agnostic-git-mcp/internal/provider"
-	"agnostic-git-mcp/pkg/errorx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/mock"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/provider"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 	"go.uber.org/mock/gomock"
 )
 

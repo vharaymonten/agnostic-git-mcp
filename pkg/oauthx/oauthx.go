@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 	"golang.org/x/oauth2"
 )
 

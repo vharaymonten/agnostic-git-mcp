@@ -8,9 +8,9 @@ import (
 	"path"
 	"strings"
 
-	"agnostic-git-mcp/internal/constant"
-	"agnostic-git-mcp/internal/entity"
-	"agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/constant"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 )
 
 type commitAPI struct{ c *Client }

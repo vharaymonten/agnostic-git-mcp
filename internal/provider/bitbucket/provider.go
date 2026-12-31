@@ -6,10 +6,10 @@ import (
 	"regexp"
 	"strings"
 
-	"agnostic-git-mcp/internal/entity"
-	"agnostic-git-mcp/internal/provider"
-	"agnostic-git-mcp/pkg/configuration"
-	"agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/provider"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 )
 
 // Provider is the Bitbucket Cloud implementation of provider.ProviderItf.

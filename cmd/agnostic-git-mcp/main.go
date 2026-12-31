@@ -10,12 +10,12 @@ import (
 	"os/signal"
 	"syscall"
 
-	"agnostic-git-mcp/internal/app"
-	"agnostic-git-mcp/internal/constant"
-	"agnostic-git-mcp/pkg/configuration"
-	"agnostic-git-mcp/pkg/errorx"
-	"agnostic-git-mcp/pkg/logx"
 	"github.com/spf13/cobra"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/app"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/constant"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/logx"
 )
 
 // Command-line flags.

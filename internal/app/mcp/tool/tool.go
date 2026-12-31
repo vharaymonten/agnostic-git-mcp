@@ -9,13 +9,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"agnostic-git-mcp/internal/dto"
-	"agnostic-git-mcp/internal/entity"
-	"agnostic-git-mcp/internal/service"
-	"agnostic-git-mcp/pkg/errorx"
-	"agnostic-git-mcp/pkg/logx"
-	"agnostic-git-mcp/pkg/ptr"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/dto"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/service"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/logx"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/ptr"
 )
 
 // jsonOverhead is room left in a result for the JSON fields around a text slice.

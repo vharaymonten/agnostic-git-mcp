@@ -10,10 +10,10 @@ import (
 	"os"
 	"time"
 
-	"agnostic-git-mcp/internal/app/mcp/tool"
-	"agnostic-git-mcp/internal/constant"
-	"agnostic-git-mcp/pkg/logx"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp/tool"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/constant"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/logx"
 )
 
 // HTTP transport paths and timeouts.

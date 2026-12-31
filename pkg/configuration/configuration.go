@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"agnostic-git-mcp/pkg/errorx"
 	"github.com/spf13/viper"
 	"github.com/subosito/gotenv"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 )
 
 // Transport names.

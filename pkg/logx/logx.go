@@ -8,7 +8,7 @@ import (
 	"encoding/hex"
 	"os"
 
-	"agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )

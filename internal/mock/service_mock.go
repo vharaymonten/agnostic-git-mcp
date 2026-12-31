@@ -10,10 +10,10 @@
 package mock
 
 import (
-	entity "agnostic-git-mcp/internal/entity"
 	context "context"
 	reflect "reflect"
 
+	entity "github.com/vharaymonten/agnostic-git-mcp/internal/entity"
 	gomock "go.uber.org/mock/gomock"
 )
 

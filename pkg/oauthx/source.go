@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"agnostic-git-mcp/pkg/logx"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/logx"
 	"golang.org/x/oauth2"
 )
 

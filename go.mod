@@ -1,4 +1,4 @@
-module agnostic-git-mcp
+module github.com/vharaymonten/agnostic-git-mcp
 
 go 1.25.0
 

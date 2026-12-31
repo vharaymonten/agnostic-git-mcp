@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"agnostic-git-mcp/internal/entity"
-	"agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
 )
 
 type commentAPI struct{ c *Client }
