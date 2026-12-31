@@ -1,5 +1,7 @@
 # anvil
 
+*From Hephaestus's workshop.*
+
 An MCP server in Go that gives Claude Code (or any MCP client) one set of git hosting tools:
 pull requests, inline and general comments, reviews, merges, commits, branches, files and code search.
 Bitbucket Cloud and Azure DevOps Services are supported today. GitHub and GitLab plug in later as
