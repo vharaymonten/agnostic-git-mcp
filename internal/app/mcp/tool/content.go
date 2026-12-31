@@ -9,7 +9,7 @@ import (
 )
 
 func (h *Handler) registerContent(r *registrar) {
-	add(r, "get_file", "Read file",
+	add(r, toolGetFile, "Read file",
 		"Read a file at a branch or commit. Long files come in slices: when truncated is true, call again with offset = next_offset.",
 		kindRead, func(ctx context.Context, in dto.GetFileInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -25,7 +25,7 @@ func (h *Handler) registerContent(r *registrar) {
 			return out, nil
 		})
 
-	add(r, "list_directory", "List directory",
+	add(r, toolListDirectory, "List directory",
 		"List files and folders at a path. depth > 1 lists subfolders too.",
 		kindRead, func(ctx context.Context, in dto.ListDirectoryInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -39,7 +39,7 @@ func (h *Handler) registerContent(r *registrar) {
 			return list(items, pg), nil
 		})
 
-	add(r, "get_file_history", "File history",
+	add(r, toolGetFileHistory, "File history",
 		"List commits that changed a file, newest first.",
 		kindRead, func(ctx context.Context, in dto.GetFileHistoryInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -53,7 +53,7 @@ func (h *Handler) registerContent(r *registrar) {
 			return list(items, pg), nil
 		})
 
-	add(r, "search_code", "Search code",
+	add(r, toolSearchCode, "Search code",
 		"Search code. mode content (default) finds text inside files across a repository or a whole workspace "+
 			"(only repositories the host has indexed). mode path finds files whose path contains query in one repository.",
 		kindRead, func(ctx context.Context, in dto.SearchCodeInput) (any, error) {
@@ -66,7 +66,7 @@ func (h *Handler) registerContent(r *registrar) {
 				repo = &rr
 			}
 			switch in.Mode {
-			case "", "content":
+			case "", entity.SearchModeContent:
 				owner := ""
 				if repo == nil {
 					o, err := h.owner(in.Workspace)
@@ -80,7 +80,7 @@ func (h *Handler) registerContent(r *registrar) {
 					return nil, err
 				}
 				return list(items, pg), nil
-			case "path":
+			case entity.SearchModePath:
 				if repo == nil {
 					return nil, errorx.E(errorx.CodeInvalid, errorx.Message("path mode needs repository"))
 				}

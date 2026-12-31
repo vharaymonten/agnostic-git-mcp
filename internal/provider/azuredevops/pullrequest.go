@@ -12,10 +12,6 @@ import (
 	"agnostic-git-mcp/pkg/errorx"
 )
 
-// mergeTaskID is the task id a pending merge reports. Azure DevOps completes a pull request
-// in the background with no task resource, so MergeStatus polls the pull request itself.
-const mergeTaskID = "completion"
-
 type pullRequestAPI struct {
 	c        *Client
 	d        *differ
@@ -223,7 +219,7 @@ func (a *pullRequestAPI) Close(ctx context.Context, repo entity.RepoRef, id, mes
 		}
 	}
 	var p adoPR
-	if _, err := a.c.sendJSON(ctx, http.MethodPatch, a.prURL(rr, id), nil, map[string]any{"status": "abandoned"}, &p); err != nil {
+	if _, err := a.c.sendJSON(ctx, http.MethodPatch, a.prURL(rr, id), nil, map[string]any{"status": statusAbandoned}, &p); err != nil {
 		return nil, err
 	}
 	return a.c.toPullRequest(rr, &p), nil
@@ -234,11 +230,11 @@ func (a *pullRequestAPI) Close(ctx context.Context, repo entity.RepoRef, id, mes
 func adoStrategy(s string) string {
 	switch s {
 	case entity.MergeCommit:
-		return "noFastForward"
+		return strategyNoFastForward
 	case entity.MergeSquash:
-		return "squash"
+		return strategySquash
 	case entity.MergeFastForward:
-		return "rebase"
+		return strategyRebase
 	}
 	return ""
 }
@@ -268,7 +264,7 @@ func (a *pullRequestAPI) Merge(ctx context.Context, repo entity.RepoRef, id stri
 		opts.DeleteSourceBranch = *in.CloseSourceBranch
 	}
 	body := map[string]any{
-		"status":                "completed",
+		"status":                statusCompleted,
 		"lastMergeSourceCommit": cur.LastMergeSourceCommit,
 		"completionOptions":     opts,
 	}
@@ -301,7 +297,7 @@ func (a *pullRequestAPI) mergeResult(rr repoRef, p *adoPR) (*entity.MergeResult,
 		return nil, errorx.E(errorx.CodeConflict, errorx.Message("pull request was abandoned, not merged"))
 	}
 	switch p.MergeStatus {
-	case "conflicts", "failure", "rejectedByPolicy":
+	case mergeConflicts, mergeFailure, mergeRejectedByPolicy:
 		msg := "merge failed: " + p.MergeStatus
 		if p.MergeFailureMessage != "" {
 			msg += ": " + p.MergeFailureMessage

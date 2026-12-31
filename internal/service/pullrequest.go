@@ -43,7 +43,7 @@ func (s *PullRequestService) List(ctx context.Context, repo entity.RepoRef, f en
 
 // Get reads one pull request.
 func (s *PullRequestService) Get(ctx context.Context, repo entity.RepoRef, id string) (*entity.PullRequest, error) {
-	if err := required("pull_request_id", id); err != nil {
+	if err := required(fieldPullRequestID, id); err != nil {
 		return nil, err
 	}
 	return s.p.PullRequests().Get(ctx, repo, id)
@@ -51,10 +51,10 @@ func (s *PullRequestService) Get(ctx context.Context, repo entity.RepoRef, id st
 
 // Create opens a pull request. An empty destination means the default branch.
 func (s *PullRequestService) Create(ctx context.Context, repo entity.RepoRef, in entity.NewPullRequest) (*entity.PullRequest, error) {
-	if err := required("title", in.Title); err != nil {
+	if err := required(fieldTitle, in.Title); err != nil {
 		return nil, err
 	}
-	if err := required("source_branch", in.SourceBranch); err != nil {
+	if err := required(fieldSourceBranch, in.SourceBranch); err != nil {
 		return nil, err
 	}
 	if in.SourceBranch == in.DestinationBranch {
@@ -65,14 +65,14 @@ func (s *PullRequestService) Create(ctx context.Context, repo entity.RepoRef, in
 
 // Update changes the fields that are set.
 func (s *PullRequestService) Update(ctx context.Context, repo entity.RepoRef, id string, in entity.PullRequestPatch) (*entity.PullRequest, error) {
-	if err := required("pull_request_id", id); err != nil {
+	if err := required(fieldPullRequestID, id); err != nil {
 		return nil, err
 	}
 	if in.Title == nil && in.Description == nil && in.DestinationBranch == nil && in.Reviewers == nil && in.Draft == nil {
 		return nil, errorx.E(errorx.CodeInvalid, errorx.Message("nothing to update: set title, description, destination_branch, reviewers or draft"))
 	}
 	if in.Title != nil {
-		if err := required("title", *in.Title); err != nil {
+		if err := required(fieldTitle, *in.Title); err != nil {
 			return nil, err
 		}
 	}
@@ -81,7 +81,7 @@ func (s *PullRequestService) Update(ctx context.Context, repo entity.RepoRef, id
 
 // Close closes a pull request without merging (decline on Bitbucket).
 func (s *PullRequestService) Close(ctx context.Context, repo entity.RepoRef, id, message string) (*entity.PullRequest, error) {
-	if err := required("pull_request_id", id); err != nil {
+	if err := required(fieldPullRequestID, id); err != nil {
 		return nil, err
 	}
 	return s.p.PullRequests().Close(ctx, repo, id, message)
@@ -90,7 +90,7 @@ func (s *PullRequestService) Close(ctx context.Context, repo entity.RepoRef, id,
 // Merge merges, then polls the host until done or until the poll timeout, after which it
 // returns the pending task id so the caller can check again.
 func (s *PullRequestService) Merge(ctx context.Context, repo entity.RepoRef, id string, in entity.MergeOptions, taskID string) (*entity.MergeResult, error) {
-	if err := required("pull_request_id", id); err != nil {
+	if err := required(fieldPullRequestID, id); err != nil {
 		return nil, err
 	}
 	prs := s.p.PullRequests()
@@ -123,7 +123,7 @@ func (s *PullRequestService) Merge(ctx context.Context, repo entity.RepoRef, id 
 
 // Review approves, unapproves, requests changes or removes a change request.
 func (s *PullRequestService) Review(ctx context.Context, repo entity.RepoRef, id, action string) error {
-	if err := required("pull_request_id", id); err != nil {
+	if err := required(fieldPullRequestID, id); err != nil {
 		return err
 	}
 	switch action {
@@ -138,7 +138,7 @@ func (s *PullRequestService) Review(ctx context.Context, repo entity.RepoRef, id
 
 // Diff returns the pull request diff, limited to path when set.
 func (s *PullRequestService) Diff(ctx context.Context, repo entity.RepoRef, id, path string) (string, error) {
-	if err := required("pull_request_id", id); err != nil {
+	if err := required(fieldPullRequestID, id); err != nil {
 		return "", err
 	}
 	d, err := s.p.PullRequests().Diff(ctx, repo, id)
@@ -154,7 +154,7 @@ func (s *PullRequestService) Diff(ctx context.Context, repo entity.RepoRef, id, 
 
 // DiffStat returns every changed file, following pages up to a cap.
 func (s *PullRequestService) DiffStat(ctx context.Context, repo entity.RepoRef, id string) ([]*entity.FileChange, error) {
-	if err := required("pull_request_id", id); err != nil {
+	if err := required(fieldPullRequestID, id); err != nil {
 		return nil, err
 	}
 	var all []*entity.FileChange
@@ -175,7 +175,7 @@ func (s *PullRequestService) DiffStat(ctx context.Context, repo entity.RepoRef, 
 
 // Commits lists the pull request's commits.
 func (s *PullRequestService) Commits(ctx context.Context, repo entity.RepoRef, id string, pg entity.PageRequest) ([]*entity.Commit, *entity.Page, error) {
-	if err := required("pull_request_id", id); err != nil {
+	if err := required(fieldPullRequestID, id); err != nil {
 		return nil, nil, err
 	}
 	return s.p.PullRequests().Commits(ctx, repo, id, s.pager.page(pg))
@@ -183,7 +183,7 @@ func (s *PullRequestService) Commits(ctx context.Context, repo entity.RepoRef, i
 
 // Activity lists the pull request's timeline.
 func (s *PullRequestService) Activity(ctx context.Context, repo entity.RepoRef, id string, pg entity.PageRequest) ([]*entity.Activity, *entity.Page, error) {
-	if err := required("pull_request_id", id); err != nil {
+	if err := required(fieldPullRequestID, id); err != nil {
 		return nil, nil, err
 	}
 	return s.p.PullRequests().Activity(ctx, repo, id, s.pager.page(pg))

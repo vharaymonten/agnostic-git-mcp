@@ -7,6 +7,7 @@ import (
 	"path"
 	"strings"
 
+	"agnostic-git-mcp/internal/constant"
 	"agnostic-git-mcp/internal/entity"
 	"agnostic-git-mcp/pkg/errorx"
 )
@@ -139,7 +140,7 @@ func (a *pullRequestAPI) Close(ctx context.Context, repo entity.RepoRef, id, mes
 // Merge starts an asynchronous merge. Bitbucket answers 200 with the merged pull request
 // when it finishes quickly, or 202 with a task-status Location to poll.
 func (a *pullRequestAPI) Merge(ctx context.Context, repo entity.RepoRef, id string, in entity.MergeOptions) (*entity.MergeResult, error) {
-	body := map[string]any{"type": "pullrequest"}
+	body := map[string]any{"type": bbTypePullRequest}
 	if in.Strategy != "" {
 		body["merge_strategy"] = in.Strategy
 	}
@@ -155,7 +156,7 @@ func (a *pullRequestAPI) Merge(ctx context.Context, repo entity.RepoRef, id stri
 		return nil, err
 	}
 	if resp.status == http.StatusAccepted {
-		loc := resp.header.Get("Location")
+		loc := resp.header.Get(constant.HeaderLocation)
 		taskID := path.Base(strings.TrimRight(loc, "/"))
 		if loc == "" || taskID == "" {
 			return nil, errorx.E(errorx.CodeGateway, errorx.Message("Bitbucket accepted the merge but returned no task id"))
@@ -174,7 +175,7 @@ func (a *pullRequestAPI) MergeStatus(ctx context.Context, repo entity.RepoRef, i
 	if err := a.c.getJSON(ctx, a.prPath(repo, id, "merge", "task-status", esc(taskID)), nil, &t); err != nil {
 		return nil, err
 	}
-	if t.TaskStatus != "SUCCESS" {
+	if t.TaskStatus != bbMergeTaskSuccess {
 		return &entity.MergeResult{Status: entity.MergeStatusPending, TaskID: taskID}, nil
 	}
 	var res struct {
@@ -187,7 +188,7 @@ func (a *pullRequestAPI) MergeStatus(ctx context.Context, repo entity.RepoRef, i
 	if err := json.Unmarshal(t.MergeResult, &res); err != nil {
 		return nil, errorx.E(err, errorx.CodeGateway, errorx.Message("unexpected merge status from Bitbucket"))
 	}
-	if res.Type == "error" || res.Error != nil {
+	if res.Type == bbTypeError || res.Error != nil {
 		msg := "merge failed"
 		if res.Error != nil && res.Error.Message != "" {
 			msg = "merge failed: " + res.Error.Message
@@ -201,13 +202,13 @@ func (a *pullRequestAPI) Review(ctx context.Context, repo entity.RepoRef, id, ac
 	var method, endpoint string
 	switch action {
 	case entity.ReviewActionApprove:
-		method, endpoint = http.MethodPost, "approve"
+		method, endpoint = http.MethodPost, bbReviewApprove
 	case entity.ReviewActionUnapprove:
-		method, endpoint = http.MethodDelete, "approve"
+		method, endpoint = http.MethodDelete, bbReviewApprove
 	case entity.ReviewActionRequestChanges:
-		method, endpoint = http.MethodPost, "request-changes"
+		method, endpoint = http.MethodPost, bbReviewRequestChanges
 	case entity.ReviewActionRemoveRequestChanges:
-		method, endpoint = http.MethodDelete, "request-changes"
+		method, endpoint = http.MethodDelete, bbReviewRequestChanges
 	default:
 		return errorx.E(errorx.CodeInvalid, errorx.Message("unknown review action: "+action))
 	}

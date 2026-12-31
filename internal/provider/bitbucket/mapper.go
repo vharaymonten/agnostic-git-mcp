@@ -38,9 +38,9 @@ func toRepository(r *bbRepo) *entity.Repository {
 // prState maps OPEN, MERGED, DECLINED and SUPERSEDED onto the neutral states.
 func prState(s string) string {
 	switch strings.ToUpper(s) {
-	case "OPEN":
+	case bbStateOpen:
 		return entity.PRStateOpen
-	case "MERGED":
+	case bbStateMerged:
 		return entity.PRStateMerged
 	default:
 		return entity.PRStateClosed
@@ -53,11 +53,11 @@ func bbStates(states []string) []string {
 	for _, s := range states {
 		switch strings.ToLower(s) {
 		case entity.PRStateOpen:
-			out = append(out, "OPEN")
+			out = append(out, bbStateOpen)
 		case entity.PRStateMerged:
-			out = append(out, "MERGED")
+			out = append(out, bbStateMerged)
 		case entity.PRStateClosed:
-			out = append(out, "DECLINED", "SUPERSEDED")
+			out = append(out, bbStateDeclined, bbStateSuperseded)
 		}
 	}
 	return out
@@ -104,9 +104,9 @@ func toReviewers(reviewers []bbAccount, participants []bbParticipant) []entity.R
 	status := map[string]string{}
 	for _, pt := range participants {
 		switch {
-		case pt.State != nil && *pt.State == "changes_requested":
+		case pt.State != nil && *pt.State == bbParticipantChangesRequested:
 			status[pt.User.UUID] = entity.ReviewChangesRequested
-		case pt.Approved || (pt.State != nil && *pt.State == "approved"):
+		case pt.Approved || (pt.State != nil && *pt.State == bbParticipantApproved):
 			status[pt.User.UUID] = entity.ReviewApproved
 		}
 	}
@@ -136,7 +136,7 @@ func toComment(c *bbComment) *entity.Comment {
 		Body:      c.Content.Raw,
 		Author:    toUser(c.User),
 		Deleted:   c.Deleted,
-		Resolved:  len(c.Resolution) > 0 && string(c.Resolution) != "null",
+		Resolved:  len(c.Resolution) > 0 && string(c.Resolution) != jsonNull,
 		URL:       c.Links.HTML.Href,
 		CreatedAt: c.CreatedOn,
 		UpdatedAt: c.UpdatedOn,
@@ -206,11 +206,11 @@ func toFileChange(d *bbDiffStat) *entity.FileChange {
 		}
 	}
 	switch d.Status {
-	case "added":
+	case bbDiffAdded:
 		out.Status = entity.ChangeAdded
-	case "removed":
+	case bbDiffRemoved:
 		out.Status = entity.ChangeRemoved
-	case "renamed":
+	case bbDiffRenamed:
 		out.Status = entity.ChangeRenamed
 	default:
 		out.Status = entity.ChangeModified
@@ -224,9 +224,9 @@ func toFileChange(d *bbDiffStat) *entity.FileChange {
 func toTreeEntry(e *bbTreeEntry) *entity.TreeEntry {
 	t := entity.EntryFile
 	switch e.Type {
-	case "commit_directory":
+	case bbEntryDirectory:
 		t = entity.EntryDir
-	case "commit_link":
+	case bbEntryLink:
 		t = entity.EntryLink
 	}
 	return &entity.TreeEntry{Path: e.Path, Type: t, Size: e.Size}
@@ -259,20 +259,20 @@ func toSearchHit(h *bbSearchHit) *entity.SearchHit {
 func toActivity(a *bbActivity) *entity.Activity {
 	switch {
 	case a.Update != nil:
-		return &entity.Activity{Type: "update", Actor: toUser(a.Update.Author), Date: a.Update.Date,
+		return &entity.Activity{Type: entity.ActivityUpdate, Actor: toUser(a.Update.Author), Date: a.Update.Date,
 			Detail: "state " + prState(a.Update.State) + ", title " + a.Update.Title}
 	case a.Approval != nil:
-		return &entity.Activity{Type: "approval", Actor: toUser(a.Approval.User), Date: a.Approval.Date}
+		return &entity.Activity{Type: entity.ActivityApproval, Actor: toUser(a.Approval.User), Date: a.Approval.Date}
 	case a.ChangesRequested != nil:
-		return &entity.Activity{Type: "changes_requested", Actor: toUser(a.ChangesRequested.User), Date: a.ChangesRequested.Date}
+		return &entity.Activity{Type: entity.ActivityChangesRequested, Actor: toUser(a.ChangesRequested.User), Date: a.ChangesRequested.Date}
 	case a.Comment != nil:
 		body := a.Comment.Content.Raw
-		if len(body) > 200 {
-			body = body[:200] + "…"
+		if len(body) > maxActivityBody {
+			body = body[:maxActivityBody] + "…"
 		}
-		return &entity.Activity{Type: "comment", Actor: toUser(a.Comment.User), Date: a.Comment.CreatedOn, Detail: body}
+		return &entity.Activity{Type: entity.ActivityComment, Actor: toUser(a.Comment.User), Date: a.Comment.CreatedOn, Detail: body}
 	default:
-		return &entity.Activity{Type: "other"}
+		return &entity.Activity{Type: entity.ActivityOther}
 	}
 }
 

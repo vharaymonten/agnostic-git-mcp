@@ -3,6 +3,7 @@ package azuredevops
 import (
 	"bytes"
 	"context"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -11,16 +12,6 @@ import (
 
 	"agnostic-git-mcp/internal/entity"
 	"agnostic-git-mcp/pkg/unidiff"
-)
-
-// Azure DevOps reports which files changed between two commits but not the patch, so diffs
-// are built here from the two blob versions of each file.
-const (
-	diffPageSize    = 1000
-	maxDiffFiles    = 1000
-	maxDiffBlob     = 1 << 20 // larger files are listed but not diffed
-	blobCacheBytes  = 32 << 20
-	blobConcurrency = 4
 )
 
 // versionPair is a comparison: changes on target since base. common compares target with
@@ -75,20 +66,20 @@ func (d *differ) changes(ctx context.Context, rr repoRef, v versionPair) ([]file
 // "edit" or "rename, edit".
 func toFileChange(ch *adoChange) (fileChange, bool) {
 	it := ch.Item
-	if it.IsFolder || it.GitObjectType == "tree" {
+	if it.IsFolder || it.GitObjectType == objectTree {
 		return fileChange{}, false
 	}
 	types := strings.ToLower(ch.ChangeType)
 	fc := fileChange{FileChange: entity.FileChange{Path: strings.TrimPrefix(it.Path, "/")}}
 	from := cmpOr(ch.SourceServerItem, ch.OriginalPath)
 	switch {
-	case strings.Contains(types, "delete"):
+	case strings.Contains(types, changeDelete):
 		fc.Status = entity.ChangeRemoved
 		fc.oldID = cmpOr(it.OriginalObjectID, it.ObjectID)
-	case strings.Contains(types, "add"):
+	case strings.Contains(types, changeAdd):
 		fc.Status = entity.ChangeAdded
 		fc.newID = it.ObjectID
-	case strings.Contains(types, "rename") && from != "":
+	case strings.Contains(types, changeRename) && from != "":
 		fc.Status = entity.ChangeRenamed
 		fc.OldPath = strings.TrimPrefix(from, "/")
 		fc.oldID, fc.newID = cmpOr(it.OriginalObjectID, it.ObjectID), it.ObjectID
@@ -179,10 +170,10 @@ func (d *differ) file(ctx context.Context, rr repoRef, fc *fileChange, withText 
 	if res.Hunks != "" {
 		from, to := "a/"+oldPath, "b/"+newPath
 		if fc.Status == entity.ChangeAdded {
-			from = "/dev/null"
+			from = devNull
 		}
 		if fc.Status == entity.ChangeRemoved {
-			to = "/dev/null"
+			to = devNull
 		}
 		head.WriteString("--- " + from + "\n+++ " + to + "\n" + res.Hunks)
 	}
@@ -201,9 +192,9 @@ func (d *differ) blob(ctx context.Context, rr repoRef, id string) (b []byte, big
 		return b, b == nil, nil
 	}
 	resp, err := d.c.call(ctx, request{
-		method: "GET",
+		method: http.MethodGet,
 		url:    d.c.repoURL(rr, "blobs", esc(id)),
-		query:  url.Values{"$format": {"octetstream"}},
+		query:  url.Values{"$format": {formatOctetStream}},
 		raw:    true,
 	}, nil)
 	if err != nil {
@@ -219,8 +210,8 @@ func (d *differ) blob(ctx context.Context, rr repoRef, id string) (b []byte, big
 
 func binary(b []byte) bool {
 	head := b
-	if len(head) > 8000 {
-		head = head[:8000]
+	if len(head) > binarySniffBytes {
+		head = head[:binarySniffBytes]
 	}
 	return bytes.IndexByte(head, 0) >= 0 || !utf8.Valid(head)
 }

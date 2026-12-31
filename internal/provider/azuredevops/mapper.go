@@ -8,11 +8,6 @@ import (
 	"agnostic-git-mcp/pkg/errorx"
 )
 
-// commentIDBase packs a thread id and a comment id into the one number the comment tools
-// take: comment 3 of thread 138 is 1380003. Azure DevOps numbers comments from 1 within a
-// thread, so 10,000 leaves room for any real conversation.
-const commentIDBase = 10000
-
 func commentID(thread, comment int) string {
 	return strconv.Itoa(thread*commentIDBase + comment)
 }
@@ -38,7 +33,7 @@ func (c *Client) toRepository(org string, r *adoRepo) *entity.Repository {
 	out := &entity.Repository{
 		FullName:      ref.fullName(),
 		Name:          r.Name,
-		Private:       !strings.EqualFold(r.Project.Visibility, "public"),
+		Private:       !strings.EqualFold(r.Project.Visibility, visibilityPublic),
 		DefaultBranch: shortRef(r.DefaultBranch),
 		URL:           r.WebURL,
 		UpdatedAt:     r.Project.LastUpdateTime.Time,
@@ -55,9 +50,9 @@ func (c *Client) toRepository(org string, r *adoRepo) *entity.Repository {
 // prState maps active, completed and abandoned onto the neutral states.
 func prState(s string) string {
 	switch strings.ToLower(s) {
-	case "active":
+	case statusActive:
 		return entity.PRStateOpen
-	case "completed":
+	case statusCompleted:
 		return entity.PRStateMerged
 	default:
 		return entity.PRStateClosed
@@ -68,26 +63,18 @@ func prState(s string) string {
 // "all" and is filtered afterwards.
 func adoStatus(states []string) string {
 	if len(states) != 1 {
-		return "all"
+		return statusAll
 	}
 	switch states[0] {
 	case entity.PRStateOpen:
-		return "active"
+		return statusActive
 	case entity.PRStateMerged:
-		return "completed"
+		return statusCompleted
 	case entity.PRStateClosed:
-		return "abandoned"
+		return statusAbandoned
 	}
-	return "all"
+	return statusAll
 }
-
-// Votes: 10 approved, 5 approved with suggestions, 0 no vote, -5 waiting for author,
-// -10 rejected.
-const (
-	voteApprove      = 10
-	voteNone         = 0
-	voteWaitOnAuthor = -5
-)
 
 func reviewStatus(vote int) string {
 	switch {
@@ -151,9 +138,9 @@ func toCommit(c *adoCommit) *entity.Commit {
 }
 
 // resolvedStatuses are thread statuses that count as resolved.
-var resolvedStatuses = map[string]bool{"fixed": true, "wontfix": true, "closed": true, "bydesign": true}
+var resolvedStatuses = map[string]bool{threadFixed: true, threadWontFix: true, threadClosed: true, threadByDesign: true}
 
-func isSystem(c *adoComment) bool { return strings.EqualFold(c.CommentType, "system") }
+func isSystem(c *adoComment) bool { return strings.EqualFold(c.CommentType, commentTypeSystem) }
 
 func (c *Client) toComment(rr repoRef, prID string, t *adoThread, cm *adoComment) *entity.Comment {
 	out := &entity.Comment{
@@ -200,13 +187,13 @@ func toThreadContext(a *entity.Anchor) *adoThreadContext {
 
 // activityTypes names the system threads Azure DevOps writes into a pull request.
 var activityTypes = map[string]string{
-	"StatusUpdate":       "status",
-	"VoteUpdate":         "vote",
-	"RefUpdate":          "push",
-	"ReviewersUpdate":    "reviewers",
-	"PolicyStatusUpdate": "policy",
-	"MergeAttempt":       "merge_attempt",
-	"IsDraftUpdate":      "draft",
+	threadTypeStatus:       entity.ActivityStatus,
+	threadTypeVote:         entity.ActivityVote,
+	threadTypeRef:          entity.ActivityPush,
+	threadTypeReviewers:    entity.ActivityReviewers,
+	threadTypePolicy:       entity.ActivityPolicy,
+	threadTypeMergeAttempt: entity.ActivityMergeAttempt,
+	threadTypeDraft:        entity.ActivityDraft,
 }
 
 func toActivity(t *adoThread) *entity.Activity {
@@ -214,18 +201,18 @@ func toActivity(t *adoThread) *entity.Activity {
 		return nil
 	}
 	first := &t.Comments[0]
-	typ := "comment"
+	typ := entity.ActivityComment
 	if isSystem(first) {
-		typ = "update"
-		if p, ok := t.Properties["CodeReviewThreadType"]; ok {
+		typ = entity.ActivityUpdate
+		if p, ok := t.Properties[propThreadType]; ok {
 			if v, ok := activityTypes[p.String()]; ok {
 				typ = v
 			}
 		}
 	}
 	body := first.Content
-	if len(body) > 200 {
-		body = body[:200] + "…"
+	if len(body) > maxActivityBody {
+		body = body[:maxActivityBody] + "…"
 	}
 	return &entity.Activity{Type: typ, Actor: toUser(first.Author), Date: t.PublishedDate.Time, Detail: body}
 }
@@ -233,9 +220,9 @@ func toActivity(t *adoThread) *entity.Activity {
 func toTreeEntry(i *adoItem) *entity.TreeEntry {
 	t := entity.EntryFile
 	switch {
-	case i.IsFolder || i.GitObjectType == "tree":
+	case i.IsFolder || i.GitObjectType == objectTree:
 		t = entity.EntryDir
-	case i.GitObjectType == "commit":
+	case i.GitObjectType == objectCommit:
 		t = entity.EntryLink
 	}
 	return &entity.TreeEntry{Path: strings.TrimPrefix(i.Path, "/"), Type: t}
@@ -245,6 +232,6 @@ func toSearchHit(org string, h *adoSearchHit) *entity.SearchHit {
 	return &entity.SearchHit{
 		Repository: org + "/" + h.Project.Name + "/" + h.Repository.Name,
 		Path:       strings.TrimPrefix(h.Path, "/"),
-		MatchCount: len(h.Matches["content"]),
+		MatchCount: len(h.Matches[matchContent]),
 	}
 }

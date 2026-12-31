@@ -10,16 +10,10 @@ import (
 	"sync"
 	"time"
 
+	"agnostic-git-mcp/internal/constant"
 	"agnostic-git-mcp/pkg/configuration"
 	"agnostic-git-mcp/pkg/errorx"
 )
-
-// devOpsScope is the Azure DevOps resource's well-known application id, as an OAuth scope.
-const devOpsScope = "499b84ac-1321-427f-aa17-267ca6975798/.default"
-
-// refreshBefore renews a cached token this long before it expires, so a call never starts
-// with a token that runs out while it is in flight.
-const refreshBefore = 5 * time.Minute
 
 // authorizer sets the Authorization header on a request.
 type authorizer interface {
@@ -62,7 +56,7 @@ func (a *entraAuth) authorize(ctx context.Context, req *http.Request) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+tok)
+	req.Header.Set(constant.HeaderAuthorization, constant.BearerPrefix+tok)
 	return nil
 }
 
@@ -82,7 +76,7 @@ func (a *entraAuth) get(ctx context.Context) (string, error) {
 	}
 
 	form := url.Values{
-		"grant_type":    {"client_credentials"},
+		"grant_type":    {grantClientCredentials},
 		"client_id":     {a.cfg.ClientID},
 		"client_secret": {a.cfg.ClientSecret},
 		"scope":         {devOpsScope},
@@ -92,15 +86,15 @@ func (a *entraAuth) get(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", errorx.E(err, errorx.CodeInternal)
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set(constant.HeaderContentType, constant.MediaTypeForm)
+	req.Header.Set(constant.HeaderAccept, constant.MediaTypeJSON)
 
 	res, err := a.http.Do(req)
 	if err != nil {
 		return "", errorx.E(err, errorx.CodeGateway, errorx.Message("cannot reach Microsoft Entra ID to get an Azure DevOps token"))
 	}
 	defer res.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	b, err := io.ReadAll(io.LimitReader(res.Body, maxTokenResponseBytes))
 	if err != nil {
 		return "", errorx.E(err, errorx.CodeGateway, errorx.Message("error reading the Microsoft Entra ID token response"))
 	}

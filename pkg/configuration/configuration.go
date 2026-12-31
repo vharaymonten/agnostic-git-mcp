@@ -39,6 +39,36 @@ const (
 	AuthPAT              = "pat"
 )
 
+// AppName is the default app.name and the directory name under ~/.config.
+const AppName = "agnostic-git-mcp"
+
+// Configuration file names, looked up in the working directory and in ~/.config/<AppName>.
+const (
+	configDir      = ".config"
+	configFileName = "config.yaml"
+	envFileName    = ".env"
+)
+
+// Defaults for host URLs, addresses and limits.
+const (
+	defaultHTTPAddr             = "127.0.0.1:8765"
+	defaultLogLevel             = "info"
+	defaultAllowRepos           = "*"
+	defaultTimeout              = 30 * time.Second
+	defaultBitbucketBaseURL     = "https://api.bitbucket.org/2.0"
+	defaultAzureDevOpsBaseURL   = "https://dev.azure.com"
+	defaultAzureDevOpsSearchURL = "https://almsearch.dev.azure.com"
+	defaultAzureDevOpsIdentURL  = "https://vssps.dev.azure.com"
+	defaultEntraAuthorityURL    = "https://login.microsoftonline.com"
+	defaultPageSize             = 25
+	defaultMaxPageSize          = 100
+	defaultMaxResultChars       = 40000
+	defaultMergePollTimeout     = 60 * time.Second
+)
+
+// minResultChars is the smallest limits.max_result_chars that leaves room for a result.
+const minResultChars = 2000
+
 // Schema is the full configuration.
 type Schema struct {
 	App      App      `mapstructure:"app"`
@@ -117,34 +147,34 @@ type Limits struct {
 func Default() *Schema {
 	return &Schema{
 		App: App{
-			Name:      "agnostic-git-mcp",
+			Name:      AppName,
 			Transport: TransportStdio,
-			HTTPAddr:  "127.0.0.1:8765",
+			HTTPAddr:  defaultHTTPAddr,
 			ReadOnly:  true,
-			Log:       Log{Level: "info"},
+			Log:       Log{Level: defaultLogLevel},
 		},
 		Provider: Provider{
 			Default:    ProviderBitbucket,
-			AllowRepos: []string{"*"},
+			AllowRepos: []string{defaultAllowRepos},
 			Bitbucket: Bitbucket{
-				BaseURL:  "https://api.bitbucket.org/2.0",
+				BaseURL:  defaultBitbucketBaseURL,
 				AuthType: AuthAPIToken,
-				Timeout:  30 * time.Second,
+				Timeout:  defaultTimeout,
 			},
 			AzureDevOps: AzureDevOps{
-				BaseURL:      "https://dev.azure.com",
-				SearchURL:    "https://almsearch.dev.azure.com",
-				IdentityURL:  "https://vssps.dev.azure.com",
-				AuthorityURL: "https://login.microsoftonline.com",
+				BaseURL:      defaultAzureDevOpsBaseURL,
+				SearchURL:    defaultAzureDevOpsSearchURL,
+				IdentityURL:  defaultAzureDevOpsIdentURL,
+				AuthorityURL: defaultEntraAuthorityURL,
 				AuthType:     AuthServicePrincipal,
-				Timeout:      30 * time.Second,
+				Timeout:      defaultTimeout,
 			},
 		},
 		Limits: Limits{
-			PageSize:         25,
-			MaxPageSize:      100,
-			MaxResultChars:   40000,
-			MergePollTimeout: 60 * time.Second,
+			PageSize:         defaultPageSize,
+			MaxPageSize:      defaultMaxPageSize,
+			MaxResultChars:   defaultMaxResultChars,
+			MergePollTimeout: defaultMergePollTimeout,
 		},
 	}
 }
@@ -188,12 +218,12 @@ func withEnvFile(path string, lookup func(string) (string, bool)) (func(string) 
 }
 
 func discoverEnvFile(lookup func(string) (string, bool)) string {
-	if p, ok := lookup("AGM_ENV_FILE"); ok && p != "" {
+	if p, ok := lookup(EnvEnvFile); ok && p != "" {
 		return p
 	}
-	candidates := []string{".env"}
+	candidates := []string{envFileName}
 	if home, err := os.UserHomeDir(); err == nil {
-		candidates = append(candidates, filepath.Join(home, ".config", "agnostic-git-mcp", ".env"))
+		candidates = append(candidates, filepath.Join(home, configDir, AppName, envFileName))
 	}
 	for _, c := range candidates {
 		if fi, err := os.Stat(c); err == nil && !fi.IsDir() {
@@ -230,12 +260,12 @@ func load(path string, lookup func(string) (string, bool)) (*Schema, error) {
 }
 
 func discover(lookup func(string) (string, bool)) string {
-	if p, ok := lookup("AGM_CONFIG"); ok && p != "" {
+	if p, ok := lookup(EnvConfig); ok && p != "" {
 		return p
 	}
-	candidates := []string{"config.yaml"}
+	candidates := []string{configFileName}
 	if home, err := os.UserHomeDir(); err == nil {
-		candidates = append(candidates, filepath.Join(home, ".config", "agnostic-git-mcp", "config.yaml"))
+		candidates = append(candidates, filepath.Join(home, configDir, AppName, configFileName))
 	}
 	for _, c := range candidates {
 		if _, err := os.Stat(c); err == nil {
@@ -266,41 +296,41 @@ func applyEnv(cfg *Schema, lookup func(string) (string, bool)) error {
 		return nil
 	}
 
-	str("AGM_TRANSPORT", &cfg.App.Transport)
-	str("AGM_HTTP_ADDR", &cfg.App.HTTPAddr)
-	str("AGM_LOG_LEVEL", &cfg.App.Log.Level)
-	if err := boolean("AGM_READ_ONLY", &cfg.App.ReadOnly); err != nil {
+	str(EnvTransport, &cfg.App.Transport)
+	str(EnvHTTPAddr, &cfg.App.HTTPAddr)
+	str(EnvLogLevel, &cfg.App.Log.Level)
+	if err := boolean(EnvReadOnly, &cfg.App.ReadOnly); err != nil {
 		return err
 	}
-	if err := boolean("AGM_ALLOW_DESTRUCTIVE", &cfg.App.AllowDestructive); err != nil {
+	if err := boolean(EnvAllowDestructive, &cfg.App.AllowDestructive); err != nil {
 		return err
 	}
-	if err := boolean("AGM_ALLOW_COMMENTS", &cfg.App.AllowComments); err != nil {
+	if err := boolean(EnvAllowComments, &cfg.App.AllowComments); err != nil {
 		return err
 	}
-	if v, ok := lookup("AGM_ALLOW_REPOS"); ok && v != "" {
+	if v, ok := lookup(EnvAllowRepos); ok && v != "" {
 		cfg.Provider.AllowRepos = splitList(v)
 	}
-	str("AGM_PROVIDER", &cfg.Provider.Default)
+	str(EnvProvider, &cfg.Provider.Default)
 
-	str("BITBUCKET_BASE_URL", &cfg.Provider.Bitbucket.BaseURL)
-	str("BITBUCKET_AUTH_TYPE", &cfg.Provider.Bitbucket.AuthType)
-	str("BITBUCKET_WORKSPACE", &cfg.Provider.Bitbucket.Workspace)
-	str("BITBUCKET_EMAIL", &cfg.Provider.Bitbucket.Email)
-	str("BITBUCKET_API_TOKEN", &cfg.Provider.Bitbucket.APIToken)
-	str("BITBUCKET_ACCESS_TOKEN", &cfg.Provider.Bitbucket.AccessToken)
+	str(EnvBitbucketBaseURL, &cfg.Provider.Bitbucket.BaseURL)
+	str(EnvBitbucketAuthType, &cfg.Provider.Bitbucket.AuthType)
+	str(EnvBitbucketWorkspace, &cfg.Provider.Bitbucket.Workspace)
+	str(EnvBitbucketEmail, &cfg.Provider.Bitbucket.Email)
+	str(EnvBitbucketAPIToken, &cfg.Provider.Bitbucket.APIToken)
+	str(EnvBitbucketAccessToken, &cfg.Provider.Bitbucket.AccessToken)
 
 	az := &cfg.Provider.AzureDevOps
-	str("AZURE_DEVOPS_BASE_URL", &az.BaseURL)
-	str("AZURE_DEVOPS_AUTH_TYPE", &az.AuthType)
-	if v, ok := lookup("AZURE_DEVOPS_ORGANIZATIONS"); ok && v != "" {
+	str(EnvAzureDevOpsBaseURL, &az.BaseURL)
+	str(EnvAzureDevOpsAuthType, &az.AuthType)
+	if v, ok := lookup(EnvAzureDevOpsOrganizations); ok && v != "" {
 		az.Organizations = splitList(v)
 	}
-	str("AZURE_DEVOPS_PROJECT", &az.Project)
-	str("AZURE_DEVOPS_PAT", &az.PAT)
-	str("ENTRA_TENANT_ID", &az.TenantID)
-	str("ENTRA_APPLICATION_ID", &az.ClientID)
-	str("ENTRA_CLIENT_SECRET", &az.ClientSecret)
+	str(EnvAzureDevOpsProject, &az.Project)
+	str(EnvAzureDevOpsPAT, &az.PAT)
+	str(EnvEntraTenantID, &az.TenantID)
+	str(EnvEntraApplicationID, &az.ClientID)
+	str(EnvEntraClientSecret, &az.ClientSecret)
 	return nil
 }
 
@@ -334,8 +364,8 @@ func (s *Schema) Validate() error {
 	if s.Limits.PageSize <= 0 || s.Limits.MaxPageSize < s.Limits.PageSize {
 		return errorx.E(errorx.CodeConfig, errorx.Message("limits.page_size must be > 0 and <= limits.max_page_size"))
 	}
-	if s.Limits.MaxResultChars < 2000 {
-		return errorx.E(errorx.CodeConfig, errorx.Message("limits.max_result_chars must be at least 2000"))
+	if s.Limits.MaxResultChars < minResultChars {
+		return errorx.E(errorx.CodeConfig, errorx.Message("limits.max_result_chars must be at least "+strconv.Itoa(minResultChars)))
 	}
 	return nil
 }

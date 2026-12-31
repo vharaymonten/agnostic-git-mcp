@@ -17,19 +17,11 @@ import (
 	"strings"
 	"time"
 
+	"agnostic-git-mcp/internal/constant"
 	"agnostic-git-mcp/internal/entity"
 	"agnostic-git-mcp/internal/provider"
 	"agnostic-git-mcp/pkg/configuration"
 	"agnostic-git-mcp/pkg/errorx"
-)
-
-const (
-	apiVersion         = "7.1"
-	maxResponseBytes   = 20 << 20
-	maxRetries         = 2
-	maxRetryWait       = 10 * time.Second
-	continuationHeader = "X-Ms-Continuationtoken"
-	maxAPIMessage      = 300
 )
 
 // Client is a minimal Azure DevOps REST client: auth, retries, error mapping and paths.
@@ -51,7 +43,7 @@ func NewClient(cfg configuration.AzureDevOps, hc *http.Client) *Client {
 	// leave the host stop here and are reported as a permission error.
 	own := *hc
 	own.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if len(via) >= 5 || req.URL.Host != via[0].URL.Host {
+		if len(via) >= maxRedirects || req.URL.Host != via[0].URL.Host {
 			return http.ErrUseLastResponse
 		}
 		return nil
@@ -165,12 +157,12 @@ func (c *Client) once(ctx context.Context, r request, u string, payload []byte) 
 		return nil, errorx.E(err, errorx.CodeInternal)
 	}
 	if payload != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(constant.HeaderContentType, constant.MediaTypeJSON)
 	}
 	if r.raw {
-		req.Header.Set("Accept", "application/octet-stream")
+		req.Header.Set(constant.HeaderAccept, constant.MediaTypeOctetStream)
 	} else {
-		req.Header.Set("Accept", "application/json")
+		req.Header.Set(constant.HeaderAccept, constant.MediaTypeJSON)
 	}
 	if err := c.auth.authorize(ctx, req); err != nil {
 		return nil, err
@@ -194,9 +186,10 @@ func (c *Client) once(ctx context.Context, r request, u string, payload []byte) 
 
 func (c *Client) missingCredentialsHint() string {
 	if c.cfg.AuthType == configuration.AuthPAT {
-		return "Azure DevOps credentials missing: set AZURE_DEVOPS_PAT"
+		return "Azure DevOps credentials missing: set " + configuration.EnvAzureDevOpsPAT
 	}
-	return "Azure DevOps credentials missing: set ENTRA_TENANT_ID, ENTRA_APPLICATION_ID and ENTRA_CLIENT_SECRET"
+	return "Azure DevOps credentials missing: set " + configuration.EnvEntraTenantID + ", " +
+		configuration.EnvEntraApplicationID + " and " + configuration.EnvEntraClientSecret
 }
 
 // apiError turns an Azure DevOps error response into an errorx error with a short message.
@@ -220,7 +213,7 @@ func (c *Client) apiError(r request, resp *response) error {
 		msg = "Azure DevOps sent a sign-in page: the credentials are invalid or expired"
 	case code == errorx.CodePermission:
 		msg = "Azure DevOps denied access"
-		if strings.Contains(apiMsg, "TF400813") {
+		if strings.Contains(apiMsg, errNotOrgUser) {
 			msg += ": the identity is not a user of organization " + orgOf(r.url) +
 				" (add it under Organization settings > Users)"
 		} else if apiMsg != "" {
@@ -244,8 +237,8 @@ func (c *Client) apiError(r request, resp *response) error {
 	}
 
 	raw := string(resp.body)
-	if len(raw) > 500 {
-		raw = raw[:500]
+	if len(raw) > maxLoggedBody {
+		raw = raw[:maxLoggedBody]
 	}
 	return errorx.E(fmt.Errorf("azuredevops %s %s: status %d", r.method, r.url, resp.status),
 		code, errorx.Message(msg), errorx.Fields{"status": resp.status, "type": body.TypeKey, "body": raw})
@@ -270,7 +263,7 @@ func retryable(status int) bool {
 }
 
 func retryWait(h http.Header, attempt int) time.Duration {
-	if s := h.Get("Retry-After"); s != "" {
+	if s := h.Get(constant.HeaderRetryAfter); s != "" {
 		if n, err := strconv.Atoi(s); err == nil {
 			return min(time.Duration(n)*time.Second, maxRetryWait)
 		}
@@ -413,27 +406,25 @@ func pageOf[T any](items []T, pg entity.PageRequest) ([]T, *entity.Page, error) 
 
 // --- refs and versions ---
 
-const zeroID = "0000000000000000000000000000000000000000"
-
 func branchRef(name string) string {
-	if strings.HasPrefix(name, "refs/") {
+	if strings.HasPrefix(name, refPrefix) {
 		return name
 	}
-	return "refs/heads/" + name
+	return refHeads + name
 }
 
-func shortRef(ref string) string { return strings.TrimPrefix(ref, "refs/heads/") }
+func shortRef(ref string) string { return strings.TrimPrefix(ref, refHeads) }
 
 // version maps a branch, tag or commit to a version descriptor (version, versionType).
 func version(ref string) (string, string) {
 	ref = strings.TrimSpace(ref)
 	switch {
 	case isHash(ref):
-		return ref, "commit"
-	case strings.HasPrefix(ref, "refs/tags/"):
-		return strings.TrimPrefix(ref, "refs/tags/"), "tag"
+		return ref, versionCommit
+	case strings.HasPrefix(ref, refTags):
+		return strings.TrimPrefix(ref, refTags), versionTag
 	default:
-		return shortRef(ref), "branch"
+		return shortRef(ref), versionBranch
 	}
 }
 
@@ -449,7 +440,7 @@ func setVersion(q url.Values, prefix, ref string) {
 }
 
 func isHash(s string) bool {
-	if len(s) < 7 || len(s) > 40 {
+	if len(s) < minHashLen || len(s) > maxHashLen {
 		return false
 	}
 	for _, r := range s {

@@ -266,6 +266,22 @@ type NewComment struct {
 	ParentID string
 }
 
+// Activity types. Hosts report different events; anything unknown is update or other.
+const (
+	ActivityUpdate           = "update"
+	ActivityComment          = "comment"
+	ActivityApproval         = "approval"
+	ActivityChangesRequested = "changes_requested"
+	ActivityStatus           = "status"
+	ActivityVote             = "vote"
+	ActivityPush             = "push"
+	ActivityReviewers        = "reviewers"
+	ActivityPolicy           = "policy"
+	ActivityMergeAttempt     = "merge_attempt"
+	ActivityDraft            = "draft"
+	ActivityOther            = "other"
+)
+
 // Activity is one event in a pull request timeline.
 type Activity struct {
 	Type   string    `json:"type"`
@@ -336,6 +352,12 @@ type File struct {
 	Binary  bool   `json:"binary,omitempty"`
 	Content string `json:"-"`
 }
+
+// Code search modes.
+const (
+	SearchModeContent = "content"
+	SearchModePath    = "path"
+)
 
 // SearchLine is one matching line.
 type SearchLine struct {

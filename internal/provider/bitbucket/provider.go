@@ -39,12 +39,12 @@ func New(cfg configuration.Bitbucket, hc *http.Client) *Provider {
 }
 
 // Name returns "bitbucket".
-func (p *Provider) Name() string { return "bitbucket" }
+func (p *Provider) Name() string { return configuration.ProviderBitbucket }
 
 // Capabilities reports what Bitbucket Cloud supports.
 func (p *Provider) Capabilities() provider.Capabilities {
 	return provider.Capabilities{
-		RepoFormat:        "workspace/repo",
+		RepoFormat:        repoFormat,
 		DeletePullRequest: false,
 		AsyncMerge:        true,
 		CodeSearch:        true,
@@ -83,7 +83,7 @@ func (a *repositoryAPI) List(ctx context.Context, owner, query string, pg entity
 	if query != "" {
 		q.Set("q", "name ~ "+bbql(query))
 	}
-	q.Set("sort", "-updated_on")
+	q.Set("sort", bbSortUpdatedDesc)
 	var page bbPage[bbRepo]
 	if err := a.c.getJSON(ctx, "/repositories/"+esc(owner), q, &page); err != nil {
 		return nil, nil, err
@@ -112,7 +112,7 @@ func (a *branchAPI) List(ctx context.Context, repo entity.RepoRef, query string,
 	if query != "" {
 		q.Set("q", "name ~ "+bbql(query))
 	}
-	q.Set("sort", "-target.date")
+	q.Set("sort", bbSortTargetDateDesc)
 	var page bbPage[bbBranch]
 	if err := a.c.getJSON(ctx, repoPath(repo.Owner, repo.Name, "refs", "branches"), q, &page); err != nil {
 		return nil, nil, err

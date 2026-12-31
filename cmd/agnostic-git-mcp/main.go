@@ -17,6 +17,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// Command-line flags.
+const (
+	flagConfig    = "config"
+	flagEnvFile   = "env-file"
+	flagTransport = "transport"
+	flagHTTPAddr  = "http-addr"
+)
+
 func main() {
 	if err := newRootCommand().Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", errorx.GetMessage(err))
@@ -40,13 +48,13 @@ func newRootCommand() *cobra.Command {
 			"streamable HTTP at /mcp for a shared server.",
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runServe(cmd.Context(), f, cmd.Flags().Changed("transport"), cmd.Flags().Changed("http-addr"))
+			return runServe(cmd.Context(), f, cmd.Flags().Changed(flagTransport), cmd.Flags().Changed(flagHTTPAddr))
 		},
 	}
-	serve.Flags().StringVarP(&f.config, "config", "c", "", "config file (default: $AGM_CONFIG, ./config.yaml, ~/.config/agnostic-git-mcp/config.yaml)")
-	serve.Flags().StringVar(&f.envFile, "env-file", "", "env file for secrets (default: $AGM_ENV_FILE, ./.env, ~/.config/agnostic-git-mcp/.env)")
-	serve.Flags().StringVarP(&f.transport, "transport", "t", configuration.TransportStdio, "stdio or http")
-	serve.Flags().StringVar(&f.httpAddr, "http-addr", "", "listen address for http transport (default from config, 127.0.0.1:8765)")
+	serve.Flags().StringVarP(&f.config, flagConfig, "c", "", "config file (default: $AGM_CONFIG, ./config.yaml, ~/.config/agnostic-git-mcp/config.yaml)")
+	serve.Flags().StringVar(&f.envFile, flagEnvFile, "", "env file for secrets (default: $AGM_ENV_FILE, ./.env, ~/.config/agnostic-git-mcp/.env)")
+	serve.Flags().StringVarP(&f.transport, flagTransport, "t", configuration.TransportStdio, "stdio or http")
+	serve.Flags().StringVar(&f.httpAddr, flagHTTPAddr, "", "listen address for http transport (default from config, 127.0.0.1:8765)")
 
 	tools := &cobra.Command{
 		Use:          "tools",
@@ -67,8 +75,8 @@ func newRootCommand() *cobra.Command {
 			return nil
 		},
 	}
-	tools.Flags().StringVarP(&f.config, "config", "c", "", "config file")
-	tools.Flags().StringVar(&f.envFile, "env-file", "", "env file for secrets")
+	tools.Flags().StringVarP(&f.config, flagConfig, "c", "", "config file")
+	tools.Flags().StringVar(&f.envFile, flagEnvFile, "", "env file for secrets")
 
 	version := &cobra.Command{
 		Use:   "version",
@@ -79,7 +87,7 @@ func newRootCommand() *cobra.Command {
 	}
 
 	root := &cobra.Command{
-		Use:           "agnostic-git-mcp",
+		Use:           constant.ServerName,
 		Short:         "MCP server for Bitbucket, GitHub and GitLab with one set of tools",
 		SilenceUsage:  true,
 		SilenceErrors: true,

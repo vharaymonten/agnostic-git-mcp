@@ -17,7 +17,7 @@ func (a *commentAPI) path(repo entity.RepoRef, prID string, parts ...string) str
 
 func (a *commentAPI) List(ctx context.Context, repo entity.RepoRef, prID string, pg entity.PageRequest) ([]*entity.Comment, *entity.Page, error) {
 	q := pageQuery(nil, pg.Size, pg.Cursor)
-	q.Set("sort", "created_on")
+	q.Set("sort", bbSortCreatedAsc)
 	var page bbPage[bbComment]
 	if err := a.c.getJSON(ctx, a.path(repo, prID), q, &page); err != nil {
 		return nil, nil, err

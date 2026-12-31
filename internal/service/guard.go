@@ -7,6 +7,7 @@ import (
 
 	"agnostic-git-mcp/internal/entity"
 	"agnostic-git-mcp/internal/provider"
+	"agnostic-git-mcp/pkg/configuration"
 	"agnostic-git-mcp/pkg/errorx"
 )
 
@@ -24,7 +25,7 @@ func (p Policy) allows(repo entity.RepoRef) bool {
 	full := strings.ToLower(repo.String())
 	for _, pat := range p.AllowRepos {
 		pat = strings.ToLower(strings.TrimSpace(pat))
-		if pat == "*" {
+		if pat == allowAll {
 			return true
 		}
 		if ok, _ := path.Match(pat, full); ok {
@@ -41,7 +42,7 @@ func (p Policy) allowsOwner(owner string) bool {
 	segs := strings.Split(strings.ToLower(strings.Trim(owner, "/")), "/")
 	for _, pat := range p.AllowRepos {
 		pat = strings.ToLower(strings.TrimSpace(pat))
-		if pat == "*" {
+		if pat == allowAll {
 			return true
 		}
 		patSegs := strings.Split(pat, "/")
@@ -79,7 +80,7 @@ func (p Policy) checkRepo(repo entity.RepoRef) error {
 func (p Policy) checkWrite(repo entity.RepoRef) error {
 	if p.ReadOnly {
 		return errorx.E(errorx.CodePermission,
-			errorx.Message("the server is read-only; set AGM_READ_ONLY=false (app.read_only) to allow changes"))
+			errorx.Message("the server is read-only; set "+configuration.EnvReadOnly+"=false (app.read_only) to allow changes"))
 	}
 	return p.checkRepo(repo)
 }
@@ -89,7 +90,7 @@ func (p Policy) checkWrite(repo entity.RepoRef) error {
 func (p Policy) checkComment(repo entity.RepoRef) error {
 	if p.ReadOnly && !p.AllowComments {
 		return errorx.E(errorx.CodePermission,
-			errorx.Message("the server is read-only; set AGM_ALLOW_COMMENTS=true (app.allow_comments) to allow comments"))
+			errorx.Message("the server is read-only; set "+configuration.EnvAllowComments+"=true (app.allow_comments) to allow comments"))
 	}
 	return p.checkRepo(repo)
 }
@@ -100,7 +101,7 @@ func (p Policy) checkDestructive(repo entity.RepoRef, op string) error {
 	}
 	if !p.AllowDestructive {
 		return errorx.E(errorx.CodePermission,
-			errorx.Message(op+" is destructive and disabled; set AGM_ALLOW_DESTRUCTIVE=true (app.allow_destructive) to allow it"))
+			errorx.Message(op+" is destructive and disabled; set "+configuration.EnvAllowDestructive+"=true (app.allow_destructive) to allow it"))
 	}
 	return nil
 }

@@ -14,15 +14,10 @@ import (
 	"strings"
 	"time"
 
+	"agnostic-git-mcp/internal/constant"
 	"agnostic-git-mcp/internal/provider"
 	"agnostic-git-mcp/pkg/configuration"
 	"agnostic-git-mcp/pkg/errorx"
-)
-
-const (
-	maxResponseBytes = 20 << 20
-	maxRetries       = 2
-	maxRetryWait     = 10 * time.Second
 )
 
 // Client is a minimal Bitbucket REST client: auth, retries, error mapping and pagination.
@@ -90,7 +85,7 @@ func (c *Client) call(ctx context.Context, r request, out any) (*response, error
 		if err != nil {
 			return nil, errorx.E(err, errorx.CodeInternal)
 		}
-		payload, contentType = b, "application/json"
+		payload, contentType = b, constant.MediaTypeJSON
 	} else if r.rawBody != nil {
 		payload = r.rawBody
 	}
@@ -140,9 +135,9 @@ func (c *Client) once(ctx context.Context, method, u string, payload []byte, con
 		return nil, errorx.E(err, errorx.CodeInternal)
 	}
 	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
+		req.Header.Set(constant.HeaderContentType, contentType)
 	}
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set(constant.HeaderAccept, constant.MediaTypeJSON)
 	c.authorize(req)
 
 	res, err := c.http.Do(req)
@@ -163,7 +158,7 @@ func (c *Client) once(ctx context.Context, method, u string, payload []byte, con
 
 func (c *Client) authorize(req *http.Request) {
 	if c.cfg.AuthType == configuration.AuthAccessToken {
-		req.Header.Set("Authorization", "Bearer "+c.cfg.AccessToken)
+		req.Header.Set(constant.HeaderAuthorization, constant.BearerPrefix+c.cfg.AccessToken)
 		return
 	}
 	req.SetBasicAuth(c.cfg.Email, c.cfg.APIToken)
@@ -171,9 +166,9 @@ func (c *Client) authorize(req *http.Request) {
 
 func (c *Client) missingCredentialsHint() string {
 	if c.cfg.AuthType == configuration.AuthAccessToken {
-		return "Bitbucket credentials missing: set BITBUCKET_ACCESS_TOKEN"
+		return "Bitbucket credentials missing: set " + configuration.EnvBitbucketAccessToken
 	}
-	return "Bitbucket credentials missing: set BITBUCKET_EMAIL and BITBUCKET_API_TOKEN"
+	return "Bitbucket credentials missing: set " + configuration.EnvBitbucketEmail + " and " + configuration.EnvBitbucketAPIToken
 }
 
 // apiError turns a Bitbucket error response into an errorx error with a short message.
@@ -211,8 +206,8 @@ func (c *Client) apiError(r request, resp *response) error {
 	}
 
 	raw := string(resp.body)
-	if len(raw) > 500 {
-		raw = raw[:500]
+	if len(raw) > maxLoggedBody {
+		raw = raw[:maxLoggedBody]
 	}
 	return errorx.E(fmt.Errorf("bitbucket %s %s: status %d", r.method, r.path, resp.status),
 		code, errorx.Message(msg), errorx.Fields{"status": resp.status, "body": raw})
@@ -237,7 +232,7 @@ func retryable(status int) bool {
 }
 
 func retryWait(h http.Header, attempt int) time.Duration {
-	if s := h.Get("Retry-After"); s != "" {
+	if s := h.Get(constant.HeaderRetryAfter); s != "" {
 		if n, err := strconv.Atoi(s); err == nil {
 			return min(time.Duration(n)*time.Second, maxRetryWait)
 		}

@@ -16,6 +16,14 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+// HTTP transport paths and timeouts.
+const (
+	pathMCP           = "/mcp"
+	pathHealth        = "/healthz"
+	readHeaderTimeout = 10 * time.Second
+	shutdownTimeout   = 10 * time.Second
+)
+
 const instructions = `Tools for git hosting (Bitbucket and Azure DevOps today; GitHub and GitLab later) with one neutral vocabulary.
 - repository is owner/repo: workspace/repo on Bitbucket, organization/project/repo on Azure DevOps; a bare name uses the configured default owner.
 - Lists are paged: pass next_cursor back as cursor. Long files and diffs are sliced: pass next_offset back as offset.
@@ -28,7 +36,7 @@ const instructions = `Tools for git hosting (Bitbucket and Azure DevOps today; G
 func NewServer(h *tool.Handler, access tool.Access) (*sdk.Server, []string) {
 	s := sdk.NewServer(&sdk.Implementation{
 		Name:    constant.ServerName,
-		Title:   "Agnostic Git",
+		Title:   constant.ServerTitle,
 		Version: constant.Version,
 	}, &sdk.ServerOptions{
 		Instructions: instructions,
@@ -50,15 +58,15 @@ func RunStdio(ctx context.Context, s *sdk.Server) error {
 // RunHTTP serves streamable HTTP on addr at /mcp until ctx ends.
 func RunHTTP(ctx context.Context, s *sdk.Server, addr string) error {
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return s }, nil))
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+	mux.Handle(pathMCP, sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return s }, nil))
+	mux.HandleFunc(pathHealth, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("ok"))
 	})
-	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: readHeaderTimeout}
 
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.ListenAndServe() }()
-	logx.INF(ctx, "mcp.http: listening", "addr", "http://"+addr+"/mcp")
+	logx.INF(ctx, "mcp.http: listening", "addr", "http://"+addr+pathMCP)
 
 	select {
 	case err := <-errCh:
@@ -67,7 +75,7 @@ func RunHTTP(ctx context.Context, s *sdk.Server, addr string) error {
 		}
 		return err
 	case <-ctx.Done():
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		return srv.Shutdown(shutdownCtx)
 	}

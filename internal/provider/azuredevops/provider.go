@@ -54,7 +54,7 @@ func (p *Provider) Name() string { return configuration.ProviderAzureDevOps }
 // but not deleted.
 func (p *Provider) Capabilities() provider.Capabilities {
 	return provider.Capabilities{
-		RepoFormat:        "organization/project/repo",
+		RepoFormat:        repoFormat,
 		DeletePullRequest: false,
 		AsyncMerge:        true,
 		CodeSearch:        true,
@@ -153,7 +153,7 @@ func (a *branchAPI) List(ctx context.Context, repo entity.RepoRef, query string,
 	if err != nil {
 		return nil, nil, err
 	}
-	q := url.Values{"filter": {"heads/"}}
+	q := url.Values{"filter": {refsHeadsOnly}}
 	if query != "" {
 		q.Set("filterContains", query)
 	}
@@ -188,7 +188,7 @@ func (a *branchAPI) toBranch(rr repoRef, r adoRef) *entity.Branch {
 // picked from the results; found is false when the branch does not exist.
 func (a *branchAPI) head(ctx context.Context, rr repoRef, name string) (adoRef, bool, error) {
 	full := branchRef(name)
-	q := url.Values{"filter": {strings.TrimPrefix(full, "refs/")}}
+	q := url.Values{"filter": {strings.TrimPrefix(full, refPrefix)}}
 	var list adoList[adoRef]
 	if _, err := a.c.getJSON(ctx, a.c.repoURL(rr, "refs"), q, &list); err != nil {
 		return adoRef{}, false, err
@@ -287,7 +287,7 @@ func (i *identities) me(ctx context.Context, org string) (string, error) {
 		return id, nil
 	}
 	var conn adoConnection
-	if _, err := i.c.getJSON(ctx, i.c.orgURL(org, "", "connectionData"), url.Values{"api-version": {apiVersion + "-preview"}}, &conn); err != nil {
+	if _, err := i.c.getJSON(ctx, i.c.orgURL(org, "", "connectionData"), url.Values{"api-version": {apiVersionPreview}}, &conn); err != nil {
 		return "", err
 	}
 	if conn.AuthenticatedUser.ID == "" {
@@ -309,7 +309,7 @@ func (i *identities) resolve(ctx context.Context, org, who string) (string, erro
 		return "", errorx.E(errorx.CodeInvalid,
 			errorx.Message("reviewer must be an Azure DevOps user id (GUID) or email address, got "+who))
 	}
-	q := url.Values{"searchFilter": {"General"}, "filterValue": {who}, "queryMembership": {"None"}}
+	q := url.Values{"searchFilter": {identityFilterGeneral}, "filterValue": {who}, "queryMembership": {identityMembershipNone}}
 	u := strings.TrimRight(i.c.cfg.IdentityURL, "/") + "/" + esc(org) + "/_apis/identities"
 	var list adoList[struct {
 		ID string `json:"id"`

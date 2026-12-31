@@ -21,6 +21,9 @@ import (
 // jsonOverhead is room left in a result for the JSON fields around a text slice.
 const jsonOverhead = 1000
 
+// truncationNote is room left for the note render adds when it cuts a result.
+const truncationNote = 200
+
 // Handler holds what every tool needs.
 type Handler struct {
 	d            *service.Domain
@@ -126,7 +129,7 @@ func (h *Handler) render(out any) string {
 	if len(b) <= h.maxChars {
 		return string(b)
 	}
-	cut := h.maxChars - 200
+	cut := h.maxChars - truncationNote
 	for cut > 0 && !utf8.RuneStart(b[cut]) {
 		cut--
 	}

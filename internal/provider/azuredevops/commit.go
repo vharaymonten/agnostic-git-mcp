@@ -48,8 +48,8 @@ func (a *commitAPI) List(ctx context.Context, repo entity.RepoRef, f entity.Comm
 		}
 	} else {
 		q := url.Values{}
-		setVersion(q, "searchCriteria.itemVersion.", f.Revision)
-		if skip, err = skipPage(q, "searchCriteria.", pg); err != nil {
+		setVersion(q, prefixCriteriaItemVersion, f.Revision)
+		if skip, err = skipPage(q, prefixCriteria, pg); err != nil {
 			return nil, nil, err
 		}
 		if _, err := a.c.getJSON(ctx, a.c.repoURL(rr, "commits"), q, &list); err != nil {
@@ -143,22 +143,22 @@ func (a *commitAPI) Create(ctx context.Context, repo entity.RepoRef, in entity.N
 
 	changes := make([]map[string]any, 0, len(in.Files)+len(in.Deletes))
 	for _, f := range in.Files {
-		kind := "edit"
+		kind := changeEdit
 		found, err := a.exists(ctx, rr, base, f.Path)
 		if err != nil {
 			return nil, err
 		}
 		if !found {
-			kind = "add"
+			kind = changeAdd
 		}
 		changes = append(changes, map[string]any{
 			"changeType": kind,
 			"item":       map[string]string{"path": itemPath(f.Path)},
-			"newContent": map[string]string{"content": f.Content, "contentType": "rawtext"},
+			"newContent": map[string]string{"content": f.Content, "contentType": contentRawText},
 		})
 	}
 	for _, p := range in.Deletes {
-		changes = append(changes, map[string]any{"changeType": "delete", "item": map[string]string{"path": itemPath(p)}})
+		changes = append(changes, map[string]any{"changeType": changeDelete, "item": map[string]string{"path": itemPath(p)}})
 	}
 	commit["changes"] = changes
 
@@ -178,8 +178,8 @@ func (a *commitAPI) Create(ctx context.Context, repo entity.RepoRef, in entity.N
 
 // exists reports whether path is a file at commit; a push must say add or edit.
 func (a *commitAPI) exists(ctx context.Context, rr repoRef, commit, path string) (bool, error) {
-	q := url.Values{"path": {itemPath(path)}, "$format": {"json"}}
-	setVersion(q, "versionDescriptor.", commit)
+	q := url.Values{"path": {itemPath(path)}, "$format": {formatJSON}}
+	setVersion(q, prefixVersionDescriptor, commit)
 	var it adoItem
 	if _, err := a.c.getJSON(ctx, a.c.repoURL(rr, "items"), q, &it); err != nil {
 		if errorx.Is(err, errorx.CodeNotFound) {
@@ -187,7 +187,7 @@ func (a *commitAPI) exists(ctx context.Context, rr repoRef, commit, path string)
 		}
 		return false, err
 	}
-	if it.GitObjectType == "tree" || it.IsFolder {
+	if it.GitObjectType == objectTree || it.IsFolder {
 		return false, errorx.E(errorx.CodeInvalid, errorx.Message(path+" is a directory"))
 	}
 	return true, nil

@@ -32,10 +32,10 @@ func (a *contentAPI) GetFile(ctx context.Context, repo entity.RepoRef, ref, p st
 		return nil, err
 	}
 	var meta bbTreeEntry
-	if err := a.c.getJSON(ctx, a.srcPath(repo, hash, p), map[string][]string{"format": {"meta"}}, &meta); err != nil {
+	if err := a.c.getJSON(ctx, a.srcPath(repo, hash, p), map[string][]string{"format": {bbFormatMeta}}, &meta); err != nil {
 		return nil, err
 	}
-	if meta.Type == "commit_directory" {
+	if meta.Type == bbEntryDirectory {
 		return nil, errorx.E(errorx.CodeInvalid, errorx.Message(p+" is a directory; use list_directory"))
 	}
 	resp, err := a.c.getText(ctx, a.srcPath(repo, hash, p), nil)
@@ -56,8 +56,8 @@ func (a *contentAPI) GetFile(ctx context.Context, repo entity.RepoRef, ref, p st
 
 func isBinary(b []byte) bool {
 	head := b
-	if len(head) > 8000 {
-		head = head[:8000]
+	if len(head) > binarySniffBytes {
+		head = head[:binarySniffBytes]
 	}
 	return bytes.IndexByte(head, 0) >= 0 || !utf8.Valid(head)
 }
@@ -90,8 +90,8 @@ func (a *contentAPI) FindFiles(ctx context.Context, repo entity.RepoRef, ref, pa
 		return nil, nil, err
 	}
 	q := pageQuery(nil, pg.Size, pg.Cursor)
-	q.Set("max_depth", "20")
-	q.Set("q", "path ~ "+bbql(pattern)+` AND type = "commit_file"`)
+	q.Set("max_depth", strconv.Itoa(findFilesDepth))
+	q.Set("q", "path ~ "+bbql(pattern)+` AND type = `+bbql(bbEntryFile))
 	var page bbPage[bbTreeEntry]
 	if err := a.c.getJSON(ctx, a.srcPath(repo, hash, "")+"/", q, &page); err != nil {
 		return nil, nil, err
@@ -100,7 +100,7 @@ func (a *contentAPI) FindFiles(ctx context.Context, repo entity.RepoRef, ref, pa
 	out := make([]*entity.TreeEntry, 0, len(page.Values))
 	for i := range page.Values {
 		e := &page.Values[i]
-		if e.Type == "commit_file" && strings.Contains(strings.ToLower(e.Path), needle) {
+		if e.Type == bbEntryFile && strings.Contains(strings.ToLower(e.Path), needle) {
 			out = append(out, toTreeEntry(e))
 		}
 	}

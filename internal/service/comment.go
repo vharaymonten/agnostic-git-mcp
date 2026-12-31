@@ -23,7 +23,7 @@ func NewCommentService(p provider.ProviderItf, pg pager) *CommentService {
 
 // List lists comments in creation order. Replies carry parent_id.
 func (s *CommentService) List(ctx context.Context, repo entity.RepoRef, prID string, pg entity.PageRequest) ([]*entity.Comment, *entity.Page, error) {
-	if err := required("pull_request_id", prID); err != nil {
+	if err := required(fieldPullRequestID, prID); err != nil {
 		return nil, nil, err
 	}
 	return s.p.Comments().List(ctx, repo, prID, s.pager.page(pg))
@@ -32,10 +32,10 @@ func (s *CommentService) List(ctx context.Context, repo entity.RepoRef, prID str
 // Add posts a comment. A file or line anchor must name a file changed in the pull request,
 // otherwise the host would accept a comment that no one can see in the diff view.
 func (s *CommentService) Add(ctx context.Context, repo entity.RepoRef, prID string, in entity.NewComment) (*entity.Comment, error) {
-	if err := required("pull_request_id", prID); err != nil {
+	if err := required(fieldPullRequestID, prID); err != nil {
 		return nil, err
 	}
-	if err := required("body", in.Body); err != nil {
+	if err := required(fieldBody, in.Body); err != nil {
 		return nil, err
 	}
 	if in.ParentID != "" && in.Anchor != nil {
@@ -88,10 +88,10 @@ func (s *CommentService) checkAnchor(ctx context.Context, repo entity.RepoRef, p
 
 // Update edits a comment body.
 func (s *CommentService) Update(ctx context.Context, repo entity.RepoRef, prID, commentID, body string) (*entity.Comment, error) {
-	if err := required("comment_id", commentID); err != nil {
+	if err := required(fieldCommentID, commentID); err != nil {
 		return nil, err
 	}
-	if err := required("body", body); err != nil {
+	if err := required(fieldBody, body); err != nil {
 		return nil, err
 	}
 	return s.p.Comments().Update(ctx, repo, prID, commentID, body)
@@ -99,7 +99,7 @@ func (s *CommentService) Update(ctx context.Context, repo entity.RepoRef, prID, 
 
 // Delete deletes a comment.
 func (s *CommentService) Delete(ctx context.Context, repo entity.RepoRef, prID, commentID string) error {
-	if err := required("comment_id", commentID); err != nil {
+	if err := required(fieldCommentID, commentID); err != nil {
 		return err
 	}
 	return s.p.Comments().Delete(ctx, repo, prID, commentID)
@@ -107,7 +107,7 @@ func (s *CommentService) Delete(ctx context.Context, repo entity.RepoRef, prID, 
 
 // Resolve resolves or reopens a comment thread.
 func (s *CommentService) Resolve(ctx context.Context, repo entity.RepoRef, prID, commentID string, resolved bool) error {
-	if err := required("comment_id", commentID); err != nil {
+	if err := required(fieldCommentID, commentID); err != nil {
 		return err
 	}
 	return s.p.Comments().SetResolved(ctx, repo, prID, commentID, resolved)

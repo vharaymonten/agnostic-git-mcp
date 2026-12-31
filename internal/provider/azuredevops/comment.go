@@ -15,12 +15,6 @@ import (
 // packed with the thread id (see commentID), so tools keep one number per comment.
 type commentAPI struct{ c *Client }
 
-const (
-	threadActive    = "active"
-	threadFixed     = "fixed"
-	commentTypeText = 1
-)
-
 func (a *commentAPI) threadsURL(rr repoRef, prID string, parts ...string) string {
 	return a.c.repoURL(rr, append([]string{"pullrequests", esc(prID), "threads"}, parts...)...)
 }

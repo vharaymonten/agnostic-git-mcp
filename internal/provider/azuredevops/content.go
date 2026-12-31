@@ -14,8 +14,8 @@ import (
 type contentAPI struct{ c *Client }
 
 func (a *contentAPI) item(ctx context.Context, rr repoRef, ref, p string) (*adoItem, error) {
-	q := url.Values{"path": {itemPath(p)}, "$format": {"json"}}
-	setVersion(q, "versionDescriptor.", ref)
+	q := url.Values{"path": {itemPath(p)}, "$format": {formatJSON}}
+	setVersion(q, prefixVersionDescriptor, ref)
 	var it adoItem
 	if _, err := a.c.getJSON(ctx, a.c.repoURL(rr, "items"), q, &it); err != nil {
 		return nil, err
@@ -34,13 +34,13 @@ func (a *contentAPI) GetFile(ctx context.Context, repo entity.RepoRef, ref, p st
 	if err != nil {
 		return nil, err
 	}
-	if it.IsFolder || it.GitObjectType == "tree" {
+	if it.IsFolder || it.GitObjectType == objectTree {
 		return nil, errorx.E(errorx.CodeInvalid, errorx.Message(p+" is a directory; use list_directory"))
 	}
 	resp, err := a.c.call(ctx, request{
 		method: http.MethodGet,
 		url:    a.c.repoURL(rr, "blobs", esc(it.ObjectID)),
-		query:  url.Values{"$format": {"octetstream"}},
+		query:  url.Values{"$format": {formatOctetStream}},
 		raw:    true,
 	}, nil)
 	if err != nil {
@@ -58,12 +58,12 @@ func (a *contentAPI) GetFile(ctx context.Context, repo entity.RepoRef, ref, p st
 // tree lists items under p, one level or recursively. Azure DevOps returns the whole
 // listing in one response, with the scope item itself first.
 func (a *contentAPI) tree(ctx context.Context, rr repoRef, ref, p string, full bool) ([]adoItem, error) {
-	level := "OneLevel"
+	level := recursionOneLevel
 	if full {
-		level = "Full"
+		level = recursionFull
 	}
 	q := url.Values{"scopePath": {itemPath(p)}, "recursionLevel": {level}}
-	setVersion(q, "versionDescriptor.", ref)
+	setVersion(q, prefixVersionDescriptor, ref)
 	var list adoList[adoItem]
 	if _, err := a.c.getJSON(ctx, a.c.repoURL(rr, "items"), q, &list); err != nil {
 		return nil, err
@@ -127,8 +127,8 @@ func (a *contentAPI) FileHistory(ctx context.Context, repo entity.RepoRef, ref, 
 		return nil, nil, err
 	}
 	q := url.Values{"searchCriteria.itemPath": {itemPath(p)}}
-	setVersion(q, "searchCriteria.itemVersion.", ref)
-	skip, err := skipPage(q, "searchCriteria.", pg)
+	setVersion(q, prefixCriteriaItemVersion, ref)
+	skip, err := skipPage(q, prefixCriteria, pg)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -187,7 +187,7 @@ func (a *contentAPI) SearchCode(ctx context.Context, owner, query string, pg ent
 // when it cannot answer yet.
 func searchInfo(code int) string {
 	switch code {
-	case 1, 2, 6, 8:
+	case searchReindexing, searchIndexingNotStarted, searchOnboarding, searchTopTrimmed:
 		return "code search is still indexing this organization (infoCode " + strconv.Itoa(code) + "); try again later, or use mode path"
 	default:
 		return "code search could not run this query (infoCode " + strconv.Itoa(code) + "); simplify it, or use mode path"
