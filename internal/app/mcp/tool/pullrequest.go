@@ -8,7 +8,7 @@ import (
 )
 
 func (h *Handler) registerPullRequest(r *registrar) {
-	add(r, "list_pull_requests", "List pull requests",
+	add(r, toolListPullRequests, "List pull requests",
 		"List pull requests, open by default. Filter by state, title text, source or destination branch.",
 		kindRead, func(ctx context.Context, in dto.ListPullRequestsInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -23,7 +23,7 @@ func (h *Handler) registerPullRequest(r *registrar) {
 			return list(items, pg), nil
 		})
 
-	add(r, "get_pull_request", "Get pull request",
+	add(r, toolGetPullRequest, "Get pull request",
 		"Get a pull request: title, description, state, branches, author, reviewers with their approval status.",
 		kindRead, func(ctx context.Context, in dto.GetPullRequestInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -33,7 +33,7 @@ func (h *Handler) registerPullRequest(r *registrar) {
 			return h.d.PullRequest.Get(ctx, repo, id(in.PullRequestID))
 		})
 
-	add(r, "get_pull_request_diff", "Get pull request diff",
+	add(r, toolGetPullRequestDiff, "Get pull request diff",
 		"Unified diff of a pull request, optionally one file. On large pull requests call get_pull_request_diffstat first, "+
 			"then read file by file. Long diffs come in slices: call again with offset = next_offset.",
 		kindRead, func(ctx context.Context, in dto.GetPullRequestDiffInput) (any, error) {
@@ -50,7 +50,7 @@ func (h *Handler) registerPullRequest(r *registrar) {
 			return out, nil
 		})
 
-	add(r, "get_pull_request_diffstat", "List changed files",
+	add(r, toolGetPullRequestDiffstat, "List changed files",
 		"List the files a pull request changes, with status (added, removed, modified, renamed) and line counts.",
 		kindRead, func(ctx context.Context, in dto.GetPullRequestInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -64,7 +64,7 @@ func (h *Handler) registerPullRequest(r *registrar) {
 			return list(items, nil), nil
 		})
 
-	add(r, "list_pull_request_commits", "List pull request commits",
+	add(r, toolListPullRequestCommits, "List pull request commits",
 		"List the commits in a pull request.",
 		kindRead, func(ctx context.Context, in dto.PRPageInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -78,7 +78,7 @@ func (h *Handler) registerPullRequest(r *registrar) {
 			return list(items, pg), nil
 		})
 
-	add(r, "list_pull_request_activity", "Pull request activity",
+	add(r, toolListPullRequestActivity, "Pull request activity",
 		"Timeline of a pull request: updates, approvals, change requests and comments.",
 		kindRead, func(ctx context.Context, in dto.PRPageInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -92,7 +92,7 @@ func (h *Handler) registerPullRequest(r *registrar) {
 			return list(items, pg), nil
 		})
 
-	add(r, "create_pull_request", "Create pull request",
+	add(r, toolCreatePullRequest, "Create pull request",
 		"Open a pull request from source_branch into destination_branch (default branch when omitted).",
 		kindWrite, func(ctx context.Context, in dto.CreatePullRequestInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -106,7 +106,7 @@ func (h *Handler) registerPullRequest(r *registrar) {
 			})
 		})
 
-	add(r, "update_pull_request", "Update pull request",
+	add(r, toolUpdatePullRequest, "Update pull request",
 		"Change a pull request's title, description, destination branch, reviewers or draft flag. Only the fields you pass change.",
 		kindWrite, func(ctx context.Context, in dto.UpdatePullRequestInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -119,8 +119,8 @@ func (h *Handler) registerPullRequest(r *registrar) {
 			})
 		})
 
-	add(r, "close_pull_request", "Close pull request",
-		"Close a pull request without merging. On Bitbucket this declines it; pull requests cannot be deleted there. "+
+	add(r, toolClosePullRequest, "Close pull request",
+		"Close a pull request without merging: Bitbucket declines it, Azure DevOps abandons it. Pull requests cannot be deleted. "+
 			"Destructive: needs allow_destructive.",
 		kindDestructive, func(ctx context.Context, in dto.ClosePullRequestInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -130,7 +130,7 @@ func (h *Handler) registerPullRequest(r *registrar) {
 			return h.d.PullRequest.Close(ctx, repo, id(in.PullRequestID), in.Message)
 		})
 
-	add(r, "merge_pull_request", "Merge pull request",
+	add(r, toolMergePullRequest, "Merge pull request",
 		"Merge a pull request and wait up to the configured poll timeout. If status is pending, call again with task_id to check. "+
 			"Destructive: needs allow_destructive.",
 		kindDestructive, func(ctx context.Context, in dto.MergePullRequestInput) (any, error) {
@@ -143,7 +143,7 @@ func (h *Handler) registerPullRequest(r *registrar) {
 			}, in.TaskID)
 		})
 
-	add(r, "review_pull_request", "Review pull request",
+	add(r, toolReviewPullRequest, "Review pull request",
 		"Approve, unapprove, request changes or remove a change request, as the token's user.",
 		kindWrite, func(ctx context.Context, in dto.ReviewPullRequestInput) (any, error) {
 			repo, err := h.repo(in.Repository)

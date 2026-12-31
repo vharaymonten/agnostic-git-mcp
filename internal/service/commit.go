@@ -30,7 +30,7 @@ func (s *CommitService) List(ctx context.Context, repo entity.RepoRef, f entity.
 
 // Get reads one commit.
 func (s *CommitService) Get(ctx context.Context, repo entity.RepoRef, hash string) (*entity.Commit, error) {
-	if err := required("hash", hash); err != nil {
+	if err := required(fieldHash, hash); err != nil {
 		return nil, err
 	}
 	return s.p.Commits().Get(ctx, repo, hash)
@@ -38,7 +38,7 @@ func (s *CommitService) Get(ctx context.Context, repo entity.RepoRef, hash strin
 
 // Diff returns the diff for spec, limited to path when set.
 func (s *CommitService) Diff(ctx context.Context, repo entity.RepoRef, spec, path string) (string, error) {
-	if err := required("spec", spec); err != nil {
+	if err := required(fieldSpec, spec); err != nil {
 		return "", err
 	}
 	d, err := s.p.Commits().Diff(ctx, repo, spec)
@@ -50,10 +50,10 @@ func (s *CommitService) Diff(ctx context.Context, repo entity.RepoRef, spec, pat
 
 // Create validates and commits file changes onto a branch.
 func (s *CommitService) Create(ctx context.Context, repo entity.RepoRef, in entity.NewCommit) (*entity.Commit, error) {
-	if err := required("branch", in.Branch); err != nil {
+	if err := required(fieldBranch, in.Branch); err != nil {
 		return nil, err
 	}
-	if err := required("message", in.Message); err != nil {
+	if err := required(fieldMessage, in.Message); err != nil {
 		return nil, err
 	}
 	if len(in.Files) == 0 && len(in.Deletes) == 0 {

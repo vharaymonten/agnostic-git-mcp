@@ -10,12 +10,21 @@ app:
     level: info               # always written to stderr (AGM_LOG_LEVEL)
 
 provider:
-  default: bitbucket
-  allow_repos: ["*"]          # e.g. ["acme/*", "other/one-repo"] (AGM_ALLOW_REPOS, comma separated)
+  default: bitbucket          # bitbucket | azuredevops (AGM_PROVIDER)
+  allow_repos: ["*"]          # e.g. ["acme/*", "other/one-repo"]; Azure DevOps: ["org/*/*", "org/web/api"] (AGM_ALLOW_REPOS, comma separated)
   bitbucket:
     base_url: https://api.bitbucket.org/2.0
     auth_type: api_token      # api_token (BITBUCKET_EMAIL + BITBUCKET_API_TOKEN) | access_token (BITBUCKET_ACCESS_TOKEN)
     workspace: ""             # default workspace     (BITBUCKET_WORKSPACE)
+    timeout: 30s
+  azuredevops:
+    organizations: []         # orgs the server may reach; first is the default owner (AZURE_DEVOPS_ORGANIZATIONS)
+    project: ""               # default project in the first org, so "repo" alone works (AZURE_DEVOPS_PROJECT)
+    auth_type: service_principal  # service_principal (ENTRA_TENANT_ID, ENTRA_APPLICATION_ID, ENTRA_CLIENT_SECRET) | pat (AZURE_DEVOPS_PAT)
+    base_url: https://dev.azure.com
+    search_url: https://almsearch.dev.azure.com
+    identity_url: https://vssps.dev.azure.com
+    authority_url: https://login.microsoftonline.com
     timeout: 30s
 
 limits:

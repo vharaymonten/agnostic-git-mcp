@@ -77,6 +77,68 @@ func TestLoad_Errors(t *testing.T) {
 	}
 }
 
+func TestLoad_AzureDevOps(t *testing.T) {
+	empty := filepath.Join(t.TempDir(), "empty.yaml")
+	require.NoError(t, os.WriteFile(empty, []byte("app: {}\n"), 0o600))
+	cfg, err := load(empty, env(map[string]string{
+		"AGM_PROVIDER":               "azuredevops",
+		"AZURE_DEVOPS_ORGANIZATIONS": "contoso, other ",
+		"AZURE_DEVOPS_PROJECT":       "web",
+		"ENTRA_TENANT_ID":            "tenant",
+		"ENTRA_APPLICATION_ID":       "app",
+		"ENTRA_CLIENT_SECRET":        "secret",
+	}))
+	require.NoError(t, err)
+	az := cfg.Provider.AzureDevOps
+	assert.Equal(t, []string{"contoso", "other"}, az.Organizations)
+	assert.Equal(t, AuthServicePrincipal, az.AuthType)
+	assert.Equal(t, "https://dev.azure.com", az.BaseURL)
+	assert.True(t, az.HasCredentials())
+	assert.Equal(t, "contoso/web", az.DefaultOwner())
+}
+
+func TestAzureDevOps_Validate(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantErr bool
+	}{
+		{name: "pat", env: map[string]string{"AGM_PROVIDER": "azuredevops", "AZURE_DEVOPS_AUTH_TYPE": "pat"}},
+		{name: "bad auth type", env: map[string]string{"AGM_PROVIDER": "azuredevops", "AZURE_DEVOPS_AUTH_TYPE": "password"}, wantErr: true},
+		{name: "project without organization", env: map[string]string{"AGM_PROVIDER": "azuredevops", "AZURE_DEVOPS_PROJECT": "web"}, wantErr: true},
+		{name: "unknown provider", env: map[string]string{"AGM_PROVIDER": "gitea"}, wantErr: true},
+	}
+	empty := filepath.Join(t.TempDir(), "empty.yaml")
+	require.NoError(t, os.WriteFile(empty, []byte("app: {}\n"), 0o600))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := load(empty, env(tt.env))
+			if tt.wantErr {
+				assert.Error(t, err)
+				return
+			}
+			assert.NoError(t, err)
+		})
+	}
+}
+
+func TestAzureDevOps_HasCredentials(t *testing.T) {
+	tests := []struct {
+		name string
+		a    AzureDevOps
+		want bool
+	}{
+		{name: "service principal complete", a: AzureDevOps{AuthType: AuthServicePrincipal, TenantID: "t", ClientID: "c", ClientSecret: "s"}, want: true},
+		{name: "service principal without secret", a: AzureDevOps{AuthType: AuthServicePrincipal, TenantID: "t", ClientID: "c"}, want: false},
+		{name: "pat", a: AzureDevOps{AuthType: AuthPAT, PAT: "p"}, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.a.HasCredentials())
+		})
+	}
+}
+
 func TestBitbucket_HasCredentials(t *testing.T) {
 	tests := []struct {
 		name string

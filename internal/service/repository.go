@@ -20,7 +20,7 @@ func NewRepositoryService(p provider.ProviderItf, pg pager) *RepositoryService {
 
 // List lists repositories of owner, optionally filtered by name.
 func (s *RepositoryService) List(ctx context.Context, owner, query string, pg entity.PageRequest) ([]*entity.Repository, *entity.Page, error) {
-	if err := required("workspace", owner); err != nil {
+	if err := required(fieldWorkspace, owner); err != nil {
 		return nil, nil, err
 	}
 	return s.p.Repositories().List(ctx, owner, query, s.pager.page(pg))

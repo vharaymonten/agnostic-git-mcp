@@ -8,7 +8,7 @@ import (
 )
 
 func (h *Handler) registerCommit(r *registrar) {
-	add(r, "list_commits", "List commits",
+	add(r, toolListCommits, "List commits",
 		"List commits, newest first. Use revision for a branch's history and exclude to see only what it adds over another branch.",
 		kindRead, func(ctx context.Context, in dto.ListCommitsInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -22,7 +22,7 @@ func (h *Handler) registerCommit(r *registrar) {
 			return list(items, pg), nil
 		})
 
-	add(r, "get_commit", "Get commit",
+	add(r, toolGetCommit, "Get commit",
 		"Get one commit: message, author, date and parents.",
 		kindRead, func(ctx context.Context, in dto.GetCommitInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -32,7 +32,7 @@ func (h *Handler) registerCommit(r *registrar) {
 			return h.d.Commit.Get(ctx, repo, in.Hash)
 		})
 
-	add(r, "get_diff", "Get diff",
+	add(r, toolGetDiff, "Get diff",
 		"Unified diff of one commit, or between two refs with spec a..b. Long diffs come in slices: call again with offset = next_offset.",
 		kindRead, func(ctx context.Context, in dto.GetDiffInput) (any, error) {
 			repo, err := h.repo(in.Repository)
@@ -48,7 +48,7 @@ func (h *Handler) registerCommit(r *registrar) {
 			return out, nil
 		})
 
-	add(r, "create_commit", "Create commit",
+	add(r, toolCreateCommit, "Create commit",
 		"Commit file changes to a branch without a local clone: write full file contents and delete paths in one commit. "+
 			"This is the API equivalent of a push. Destructive: needs allow_destructive.",
 		kindDestructive, func(ctx context.Context, in dto.CreateCommitInput) (any, error) {

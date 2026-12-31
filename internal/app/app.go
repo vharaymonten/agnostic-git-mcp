@@ -8,6 +8,7 @@ import (
 	"agnostic-git-mcp/internal/app/mcp"
 	"agnostic-git-mcp/internal/app/mcp/tool"
 	"agnostic-git-mcp/internal/provider"
+	"agnostic-git-mcp/internal/provider/azuredevops"
 	"agnostic-git-mcp/internal/provider/bitbucket"
 	"agnostic-git-mcp/internal/service"
 	"agnostic-git-mcp/pkg/configuration"
@@ -34,8 +35,8 @@ func New(ctx context.Context, cfg *configuration.Schema) (*System, error) {
 	handler := tool.New(domain, defaultOwner(cfg), cfg.Limits.MaxResultChars)
 	server, names := mcp.NewServer(handler, tool.Access{ReadOnly: cfg.App.ReadOnly, AllowComments: cfg.App.AllowComments})
 
-	if !cfg.Provider.Bitbucket.HasCredentials() {
-		logx.WRN(ctx, "app.new: Bitbucket credentials are not set; tools will report it until they are")
+	if !hasCredentials(cfg) {
+		logx.WRN(ctx, "app.new: "+p.Name()+" credentials are not set; tools will report it until they are")
 	}
 	logx.INF(ctx, "app.new: ready",
 		"provider", p.Name(), "tools", len(names),
@@ -56,16 +57,30 @@ func (s *System) Run(ctx context.Context) error {
 // newProvider picks the git host, like lion-apac picks a region implementation.
 func newProvider(cfg *configuration.Schema) (provider.ProviderItf, error) {
 	switch cfg.Provider.Default {
-	case "bitbucket":
+	case configuration.ProviderBitbucket:
 		return bitbucket.New(cfg.Provider.Bitbucket, nil), nil
+	case configuration.ProviderAzureDevOps:
+		return azuredevops.New(cfg.Provider.AzureDevOps, nil), nil
 	default:
 		return nil, errorx.E(errorx.CodeConfig, errorx.Message("unknown provider: "+cfg.Provider.Default))
 	}
 }
 
+// defaultOwner is what a bare repository name, list_repositories and search_code fall
+// back to: the Bitbucket workspace, or the first Azure DevOps organization (and project).
 func defaultOwner(cfg *configuration.Schema) string {
-	if cfg.Provider.Default == "bitbucket" {
+	switch cfg.Provider.Default {
+	case configuration.ProviderBitbucket:
 		return cfg.Provider.Bitbucket.Workspace
+	case configuration.ProviderAzureDevOps:
+		return cfg.Provider.AzureDevOps.DefaultOwner()
 	}
 	return ""
+}
+
+func hasCredentials(cfg *configuration.Schema) bool {
+	if cfg.Provider.Default == configuration.ProviderAzureDevOps {
+		return cfg.Provider.AzureDevOps.HasCredentials()
+	}
+	return cfg.Provider.Bitbucket.HasCredentials()
 }

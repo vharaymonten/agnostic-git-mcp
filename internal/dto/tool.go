@@ -4,7 +4,7 @@ package dto
 
 // Repo selects a repository.
 type Repo struct {
-	Repository string `json:"repository" jsonschema:"Repository as workspace/repo (e.g. acme/api). A bare repo name uses the configured default workspace."`
+	Repository string `json:"repository" jsonschema:"Repository as owner/repo: workspace/repo on Bitbucket (e.g. acme/api), organization/project/repo on Azure DevOps (e.g. acme/web/api). A bare repo name uses the configured default owner."`
 }
 
 // Page selects a page of a list.
@@ -21,7 +21,7 @@ type PR struct {
 
 // ListRepositoriesInput is the input of list_repositories.
 type ListRepositoriesInput struct {
-	Workspace string `json:"workspace,omitempty" jsonschema:"Workspace (owner). Defaults to the configured workspace."`
+	Workspace string `json:"workspace,omitempty" jsonschema:"Owner to list: a Bitbucket workspace, or an Azure DevOps organization or organization/project. Defaults to the configured owner."`
 	Query     string `json:"query,omitempty" jsonschema:"Only repositories whose name contains this text."`
 	Page
 }
@@ -84,9 +84,9 @@ type GetFileHistoryInput struct {
 
 // SearchCodeInput is the input of search_code.
 type SearchCodeInput struct {
-	Repository string `json:"repository,omitempty" jsonschema:"Limit to one repository (workspace/repo). Required when mode is path."`
-	Workspace  string `json:"workspace,omitempty" jsonschema:"Search every repository of this workspace when repository is not set. Defaults to the configured workspace."`
-	Query      string `json:"query" jsonschema:"Text to find. In content mode Bitbucket qualifiers work, e.g. ext:go path:src lang:python."`
+	Repository string `json:"repository,omitempty" jsonschema:"Limit to one repository (owner/repo, as in other tools). Required when mode is path."`
+	Workspace  string `json:"workspace,omitempty" jsonschema:"Search every repository of this owner (Bitbucket workspace, Azure DevOps organization or organization/project) when repository is not set. Defaults to the configured owner."`
+	Query      string `json:"query" jsonschema:"Text to find. In content mode host qualifiers work, e.g. ext:go path:src (Bitbucket also lang:python; Azure DevOps also file:)."`
 	Mode       string `json:"mode,omitempty" jsonschema:"content (default) searches file contents; path finds files whose path contains query."`
 	Ref        string `json:"ref,omitempty" jsonschema:"Path mode only: branch or commit. Defaults to the default branch."`
 	Page
@@ -166,7 +166,7 @@ type CreatePullRequestInput struct {
 	SourceBranch      string   `json:"source_branch" jsonschema:"Branch with the changes."`
 	DestinationBranch string   `json:"destination_branch,omitempty" jsonschema:"Branch to merge into. Defaults to the default branch."`
 	Description       string   `json:"description,omitempty" jsonschema:"Pull request description (Markdown)."`
-	Reviewers         []string `json:"reviewers,omitempty" jsonschema:"Reviewer ids: Bitbucket account ids or {uuid} values."`
+	Reviewers         []string `json:"reviewers,omitempty" jsonschema:"Reviewer ids: Bitbucket account ids or {uuid} values; Azure DevOps user ids (GUID) or email addresses."`
 	Draft             bool     `json:"draft,omitempty" jsonschema:"Open as a draft."`
 	CloseSourceBranch bool     `json:"close_source_branch,omitempty" jsonschema:"Delete the source branch after merge."`
 }

@@ -21,11 +21,53 @@ const (
 	TransportHTTP  = "http"
 )
 
+// Provider names, the values of provider.default.
+const (
+	ProviderBitbucket   = "bitbucket"
+	ProviderAzureDevOps = "azuredevops"
+)
+
 // Bitbucket auth types.
 const (
 	AuthAPIToken    = "api_token"
 	AuthAccessToken = "access_token"
 )
+
+// Azure DevOps auth types.
+const (
+	AuthServicePrincipal = "service_principal"
+	AuthPAT              = "pat"
+)
+
+// AppName is the default app.name and the directory name under ~/.config.
+const AppName = "agnostic-git-mcp"
+
+// Configuration file names, looked up in the working directory and in ~/.config/<AppName>.
+const (
+	configDir      = ".config"
+	configFileName = "config.yaml"
+	envFileName    = ".env"
+)
+
+// Defaults for host URLs, addresses and limits.
+const (
+	defaultHTTPAddr             = "127.0.0.1:8765"
+	defaultLogLevel             = "info"
+	defaultAllowRepos           = "*"
+	defaultTimeout              = 30 * time.Second
+	defaultBitbucketBaseURL     = "https://api.bitbucket.org/2.0"
+	defaultAzureDevOpsBaseURL   = "https://dev.azure.com"
+	defaultAzureDevOpsSearchURL = "https://almsearch.dev.azure.com"
+	defaultAzureDevOpsIdentURL  = "https://vssps.dev.azure.com"
+	defaultEntraAuthorityURL    = "https://login.microsoftonline.com"
+	defaultPageSize             = 25
+	defaultMaxPageSize          = 100
+	defaultMaxResultChars       = 40000
+	defaultMergePollTimeout     = 60 * time.Second
+)
+
+// minResultChars is the smallest limits.max_result_chars that leaves room for a result.
+const minResultChars = 2000
 
 // Schema is the full configuration.
 type Schema struct {
@@ -54,9 +96,10 @@ type Log struct {
 
 // Provider holds git host settings.
 type Provider struct {
-	Default    string    `mapstructure:"default"`
-	AllowRepos []string  `mapstructure:"allow_repos"`
-	Bitbucket  Bitbucket `mapstructure:"bitbucket"`
+	Default     string      `mapstructure:"default"`
+	AllowRepos  []string    `mapstructure:"allow_repos"`
+	Bitbucket   Bitbucket   `mapstructure:"bitbucket"`
+	AzureDevOps AzureDevOps `mapstructure:"azuredevops"`
 }
 
 // Bitbucket holds Bitbucket Cloud settings. Email and tokens come from env only.
@@ -68,6 +111,27 @@ type Bitbucket struct {
 	Email       string        `mapstructure:"-"`
 	APIToken    string        `mapstructure:"-"`
 	AccessToken string        `mapstructure:"-"`
+}
+
+// AzureDevOps holds Azure DevOps Services settings. Secrets come from env only.
+// Repositories are addressed as organization/project/repo.
+type AzureDevOps struct {
+	BaseURL      string `mapstructure:"base_url"`
+	SearchURL    string `mapstructure:"search_url"`
+	IdentityURL  string `mapstructure:"identity_url"`
+	AuthorityURL string `mapstructure:"authority_url"`
+	AuthType     string `mapstructure:"auth_type"`
+	// Organizations the server may reach. Empty allows every organization the credentials
+	// can open. The first one is the default for list_repositories and search_code.
+	Organizations []string `mapstructure:"organizations"`
+	// Project is a default project in the first organization, so a bare repo name works.
+	Project string        `mapstructure:"project"`
+	Timeout time.Duration `mapstructure:"timeout"`
+	// TenantID, ClientID and ClientSecret are a Microsoft Entra ID service principal.
+	TenantID     string `mapstructure:"-"`
+	ClientID     string `mapstructure:"-"`
+	ClientSecret string `mapstructure:"-"`
+	PAT          string `mapstructure:"-"`
 }
 
 // Limits caps what one tool call can return. MaxResultChars stays under Claude Code's
@@ -83,26 +147,34 @@ type Limits struct {
 func Default() *Schema {
 	return &Schema{
 		App: App{
-			Name:      "agnostic-git-mcp",
+			Name:      AppName,
 			Transport: TransportStdio,
-			HTTPAddr:  "127.0.0.1:8765",
+			HTTPAddr:  defaultHTTPAddr,
 			ReadOnly:  true,
-			Log:       Log{Level: "info"},
+			Log:       Log{Level: defaultLogLevel},
 		},
 		Provider: Provider{
-			Default:    "bitbucket",
-			AllowRepos: []string{"*"},
+			Default:    ProviderBitbucket,
+			AllowRepos: []string{defaultAllowRepos},
 			Bitbucket: Bitbucket{
-				BaseURL:  "https://api.bitbucket.org/2.0",
+				BaseURL:  defaultBitbucketBaseURL,
 				AuthType: AuthAPIToken,
-				Timeout:  30 * time.Second,
+				Timeout:  defaultTimeout,
+			},
+			AzureDevOps: AzureDevOps{
+				BaseURL:      defaultAzureDevOpsBaseURL,
+				SearchURL:    defaultAzureDevOpsSearchURL,
+				IdentityURL:  defaultAzureDevOpsIdentURL,
+				AuthorityURL: defaultEntraAuthorityURL,
+				AuthType:     AuthServicePrincipal,
+				Timeout:      defaultTimeout,
 			},
 		},
 		Limits: Limits{
-			PageSize:         25,
-			MaxPageSize:      100,
-			MaxResultChars:   40000,
-			MergePollTimeout: 60 * time.Second,
+			PageSize:         defaultPageSize,
+			MaxPageSize:      defaultMaxPageSize,
+			MaxResultChars:   defaultMaxResultChars,
+			MergePollTimeout: defaultMergePollTimeout,
 		},
 	}
 }
@@ -146,12 +218,12 @@ func withEnvFile(path string, lookup func(string) (string, bool)) (func(string) 
 }
 
 func discoverEnvFile(lookup func(string) (string, bool)) string {
-	if p, ok := lookup("AGM_ENV_FILE"); ok && p != "" {
+	if p, ok := lookup(EnvEnvFile); ok && p != "" {
 		return p
 	}
-	candidates := []string{".env"}
+	candidates := []string{envFileName}
 	if home, err := os.UserHomeDir(); err == nil {
-		candidates = append(candidates, filepath.Join(home, ".config", "agnostic-git-mcp", ".env"))
+		candidates = append(candidates, filepath.Join(home, configDir, AppName, envFileName))
 	}
 	for _, c := range candidates {
 		if fi, err := os.Stat(c); err == nil && !fi.IsDir() {
@@ -188,12 +260,12 @@ func load(path string, lookup func(string) (string, bool)) (*Schema, error) {
 }
 
 func discover(lookup func(string) (string, bool)) string {
-	if p, ok := lookup("AGM_CONFIG"); ok && p != "" {
+	if p, ok := lookup(EnvConfig); ok && p != "" {
 		return p
 	}
-	candidates := []string{"config.yaml"}
+	candidates := []string{configFileName}
 	if home, err := os.UserHomeDir(); err == nil {
-		candidates = append(candidates, filepath.Join(home, ".config", "agnostic-git-mcp", "config.yaml"))
+		candidates = append(candidates, filepath.Join(home, configDir, AppName, configFileName))
 	}
 	for _, c := range candidates {
 		if _, err := os.Stat(c); err == nil {
@@ -224,29 +296,41 @@ func applyEnv(cfg *Schema, lookup func(string) (string, bool)) error {
 		return nil
 	}
 
-	str("AGM_TRANSPORT", &cfg.App.Transport)
-	str("AGM_HTTP_ADDR", &cfg.App.HTTPAddr)
-	str("AGM_LOG_LEVEL", &cfg.App.Log.Level)
-	if err := boolean("AGM_READ_ONLY", &cfg.App.ReadOnly); err != nil {
+	str(EnvTransport, &cfg.App.Transport)
+	str(EnvHTTPAddr, &cfg.App.HTTPAddr)
+	str(EnvLogLevel, &cfg.App.Log.Level)
+	if err := boolean(EnvReadOnly, &cfg.App.ReadOnly); err != nil {
 		return err
 	}
-	if err := boolean("AGM_ALLOW_DESTRUCTIVE", &cfg.App.AllowDestructive); err != nil {
+	if err := boolean(EnvAllowDestructive, &cfg.App.AllowDestructive); err != nil {
 		return err
 	}
-	if err := boolean("AGM_ALLOW_COMMENTS", &cfg.App.AllowComments); err != nil {
+	if err := boolean(EnvAllowComments, &cfg.App.AllowComments); err != nil {
 		return err
 	}
-	if v, ok := lookup("AGM_ALLOW_REPOS"); ok && v != "" {
+	if v, ok := lookup(EnvAllowRepos); ok && v != "" {
 		cfg.Provider.AllowRepos = splitList(v)
 	}
-	str("AGM_PROVIDER", &cfg.Provider.Default)
+	str(EnvProvider, &cfg.Provider.Default)
 
-	str("BITBUCKET_BASE_URL", &cfg.Provider.Bitbucket.BaseURL)
-	str("BITBUCKET_AUTH_TYPE", &cfg.Provider.Bitbucket.AuthType)
-	str("BITBUCKET_WORKSPACE", &cfg.Provider.Bitbucket.Workspace)
-	str("BITBUCKET_EMAIL", &cfg.Provider.Bitbucket.Email)
-	str("BITBUCKET_API_TOKEN", &cfg.Provider.Bitbucket.APIToken)
-	str("BITBUCKET_ACCESS_TOKEN", &cfg.Provider.Bitbucket.AccessToken)
+	str(EnvBitbucketBaseURL, &cfg.Provider.Bitbucket.BaseURL)
+	str(EnvBitbucketAuthType, &cfg.Provider.Bitbucket.AuthType)
+	str(EnvBitbucketWorkspace, &cfg.Provider.Bitbucket.Workspace)
+	str(EnvBitbucketEmail, &cfg.Provider.Bitbucket.Email)
+	str(EnvBitbucketAPIToken, &cfg.Provider.Bitbucket.APIToken)
+	str(EnvBitbucketAccessToken, &cfg.Provider.Bitbucket.AccessToken)
+
+	az := &cfg.Provider.AzureDevOps
+	str(EnvAzureDevOpsBaseURL, &az.BaseURL)
+	str(EnvAzureDevOpsAuthType, &az.AuthType)
+	if v, ok := lookup(EnvAzureDevOpsOrganizations); ok && v != "" {
+		az.Organizations = splitList(v)
+	}
+	str(EnvAzureDevOpsProject, &az.Project)
+	str(EnvAzureDevOpsPAT, &az.PAT)
+	str(EnvEntraTenantID, &az.TenantID)
+	str(EnvEntraApplicationID, &az.ClientID)
+	str(EnvEntraClientSecret, &az.ClientSecret)
 	return nil
 }
 
@@ -258,19 +342,30 @@ func (s *Schema) Validate() error {
 	default:
 		return errorx.E(errorx.CodeConfig, errorx.Message("app.transport must be stdio or http"))
 	}
-	if s.Provider.Default != "bitbucket" {
-		return errorx.E(errorx.CodeConfig, errorx.Message("provider.default: only bitbucket is supported for now"))
-	}
-	switch s.Provider.Bitbucket.AuthType {
-	case AuthAPIToken, AuthAccessToken:
+	switch s.Provider.Default {
+	case ProviderBitbucket:
+		switch s.Provider.Bitbucket.AuthType {
+		case AuthAPIToken, AuthAccessToken:
+		default:
+			return errorx.E(errorx.CodeConfig, errorx.Message("provider.bitbucket.auth_type must be api_token or access_token"))
+		}
+	case ProviderAzureDevOps:
+		switch s.Provider.AzureDevOps.AuthType {
+		case AuthServicePrincipal, AuthPAT:
+		default:
+			return errorx.E(errorx.CodeConfig, errorx.Message("provider.azuredevops.auth_type must be service_principal or pat"))
+		}
+		if s.Provider.AzureDevOps.Project != "" && len(s.Provider.AzureDevOps.Organizations) == 0 {
+			return errorx.E(errorx.CodeConfig, errorx.Message("provider.azuredevops.project needs provider.azuredevops.organizations"))
+		}
 	default:
-		return errorx.E(errorx.CodeConfig, errorx.Message("provider.bitbucket.auth_type must be api_token or access_token"))
+		return errorx.E(errorx.CodeConfig, errorx.Message("provider.default must be bitbucket or azuredevops"))
 	}
 	if s.Limits.PageSize <= 0 || s.Limits.MaxPageSize < s.Limits.PageSize {
 		return errorx.E(errorx.CodeConfig, errorx.Message("limits.page_size must be > 0 and <= limits.max_page_size"))
 	}
-	if s.Limits.MaxResultChars < 2000 {
-		return errorx.E(errorx.CodeConfig, errorx.Message("limits.max_result_chars must be at least 2000"))
+	if s.Limits.MaxResultChars < minResultChars {
+		return errorx.E(errorx.CodeConfig, errorx.Message("limits.max_result_chars must be at least "+strconv.Itoa(minResultChars)))
 	}
 	return nil
 }
@@ -281,6 +376,26 @@ func (b Bitbucket) HasCredentials() bool {
 		return b.AccessToken != ""
 	}
 	return b.Email != "" && b.APIToken != ""
+}
+
+// HasCredentials reports whether the configured Azure DevOps auth type has its secrets set.
+func (a AzureDevOps) HasCredentials() bool {
+	if a.AuthType == AuthPAT {
+		return a.PAT != ""
+	}
+	return a.TenantID != "" && a.ClientID != "" && a.ClientSecret != ""
+}
+
+// DefaultOwner is the owner a bare name resolves against: organization/project when a
+// project is set, otherwise the first organization, otherwise empty.
+func (a AzureDevOps) DefaultOwner() string {
+	if len(a.Organizations) == 0 {
+		return ""
+	}
+	if a.Project != "" {
+		return a.Organizations[0] + "/" + a.Project
+	}
+	return a.Organizations[0]
 }
 
 func splitList(v string) []string {

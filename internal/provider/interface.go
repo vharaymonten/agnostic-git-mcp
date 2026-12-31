@@ -24,6 +24,10 @@ type ProviderItf interface {
 
 // Capabilities lets tools hide or adapt features a host lacks.
 type Capabilities struct {
+	// RepoFormat names the parts of a full repository name, e.g. "workspace/repo" or
+	// "organization/project/repo". Tools use it to complete short names and to say what
+	// they expect.
+	RepoFormat        string
 	DeletePullRequest bool
 	AsyncMerge        bool
 	CodeSearch        bool

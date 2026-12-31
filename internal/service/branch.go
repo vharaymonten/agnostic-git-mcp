@@ -44,7 +44,7 @@ func (s *BranchService) List(ctx context.Context, repo entity.RepoRef, query str
 
 // Get reads a branch and its head commit.
 func (s *BranchService) Get(ctx context.Context, repo entity.RepoRef, name string) (*entity.Branch, error) {
-	if err := required("branch", name); err != nil {
+	if err := required(fieldBranch, name); err != nil {
 		return nil, err
 	}
 	b, err := s.p.Branches().Get(ctx, repo, name)
@@ -57,7 +57,7 @@ func (s *BranchService) Get(ctx context.Context, repo entity.RepoRef, name strin
 
 // Create makes a branch from a commit hash, a branch name, or the default branch.
 func (s *BranchService) Create(ctx context.Context, repo entity.RepoRef, name, from string) (*entity.Branch, error) {
-	if err := required("name", name); err != nil {
+	if err := required(fieldName, name); err != nil {
 		return nil, err
 	}
 	target, err := s.resolve(ctx, repo, from)
@@ -87,7 +87,7 @@ func (s *BranchService) resolve(ctx context.Context, repo entity.RepoRef, from s
 
 // Delete deletes a branch, refusing the default branch.
 func (s *BranchService) Delete(ctx context.Context, repo entity.RepoRef, name string) error {
-	if err := required("name", name); err != nil {
+	if err := required(fieldName, name); err != nil {
 		return err
 	}
 	if name == s.defaultBranch(ctx, repo) {
@@ -97,7 +97,7 @@ func (s *BranchService) Delete(ctx context.Context, repo entity.RepoRef, name st
 }
 
 func isHash(s string) bool {
-	if len(s) < 7 || len(s) > 40 {
+	if len(s) < minHashLen || len(s) > maxHashLen {
 		return false
 	}
 	return !slices.ContainsFunc([]rune(s), func(r rune) bool {

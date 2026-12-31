@@ -21,6 +21,9 @@ import (
 // jsonOverhead is room left in a result for the JSON fields around a text slice.
 const jsonOverhead = 1000
 
+// truncationNote is room left for the note render adds when it cuts a result.
+const truncationNote = 200
+
 // Handler holds what every tool needs.
 type Handler struct {
 	d            *service.Domain
@@ -28,7 +31,7 @@ type Handler struct {
 	maxChars     int
 }
 
-// New builds a handler. defaultOwner is used when a repository is given without a workspace.
+// New builds a handler. defaultOwner is used when a repository is given without an owner.
 func New(d *service.Domain, defaultOwner string, maxChars int) *Handler {
 	return &Handler{d: d, defaultOwner: defaultOwner, maxChars: maxChars}
 }
@@ -126,7 +129,7 @@ func (h *Handler) render(out any) string {
 	if len(b) <= h.maxChars {
 		return string(b)
 	}
-	cut := h.maxChars - 200
+	cut := h.maxChars - truncationNote
 	for cut > 0 && !utf8.RuneStart(b[cut]) {
 		cut--
 	}
@@ -135,7 +138,7 @@ func (h *Handler) render(out any) string {
 }
 
 func (h *Handler) repo(s string) (entity.RepoRef, error) {
-	return entity.ParseRepoRef(s, h.defaultOwner)
+	return entity.ResolveRepoRef(s, h.defaultOwner, h.d.Capabilities.RepoFormat)
 }
 
 func (h *Handler) owner(s string) (string, error) {
@@ -143,7 +146,7 @@ func (h *Handler) owner(s string) (string, error) {
 		return s, nil
 	}
 	if h.defaultOwner == "" {
-		return "", errorx.E(errorx.CodeInvalid, errorx.Message("workspace is required (no default workspace is configured)"))
+		return "", errorx.E(errorx.CodeInvalid, errorx.Message("workspace (owner) is required: no default owner is configured"))
 	}
 	return h.defaultOwner, nil
 }

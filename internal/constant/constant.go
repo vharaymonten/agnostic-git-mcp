@@ -10,3 +10,6 @@ var (
 // ServerName is the MCP implementation name. Claude Code users register the server as
 // "agnostic-git", so tools appear as mcp__agnostic-git__<tool>.
 const ServerName = "agnostic-git-mcp"
+
+// ServerTitle is the display name MCP clients show.
+const ServerTitle = "Agnostic Git"

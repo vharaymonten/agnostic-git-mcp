@@ -8,6 +8,7 @@ import (
 	"path"
 	"strings"
 
+	"agnostic-git-mcp/internal/constant"
 	"agnostic-git-mcp/internal/entity"
 	"agnostic-git-mcp/pkg/errorx"
 )
@@ -93,7 +94,7 @@ func (a *commitAPI) Create(ctx context.Context, repo entity.RepoRef, in entity.N
 	if err != nil {
 		return nil, err
 	}
-	hash := path.Base(strings.TrimRight(resp.header.Get("Location"), "/"))
+	hash := path.Base(strings.TrimRight(resp.header.Get(constant.HeaderLocation), "/"))
 	if !isHash(hash) {
 		return nil, errorx.E(errorx.CodeGateway, errorx.Message("Bitbucket created the commit but did not return its hash"))
 	}
