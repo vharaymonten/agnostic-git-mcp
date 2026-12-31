@@ -122,7 +122,7 @@ something, follow the existing code here, then lion-apac if you have access to i
 ## MCP tools
 
 - Tool names are `snake_case` verbs (`get_pull_request`) and provider-neutral, never `bitbucket_*`.
-  Keep them stable: users write permission rules against them (`mcp__agnostic-git__get_*`).
+  Keep them stable: users write permission rules against them (`mcp__anvil__get_*`).
 - Register tools with `add(r, name, title, description, kind, fn)`. The kind sets the MCP
   annotations and whether read-only mode hides the tool:
   - `kindRead`: reads.
@@ -156,7 +156,7 @@ Run `make help` for the full list.
 ```
 make build         # build bin/anvil
 make run           # build, then serve (TRANSPORT=stdio|http, CONFIG=config.yaml if present)
-make claude-add    # install and register with Claude Code as "agnostic-git" (SCOPE=local|user)
+make claude-add    # install and register with Claude Code as "anvil" (SCOPE=local|user)
 make fmt           # format code
 make lint          # go vet and golangci-lint
 make test          # unit tests with -race, excluding internal/mock

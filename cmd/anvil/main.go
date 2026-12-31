@@ -62,8 +62,8 @@ func newRootCommand() *cobra.Command {
 			return runServe(cmd.Context(), f, cmd.Flags().Changed(flagTransport), cmd.Flags().Changed(flagHTTPAddr))
 		},
 	}
-	serve.Flags().StringVarP(&f.config, flagConfig, "c", "", "config file (default: $AGM_CONFIG, ./config.yaml, ~/.config/agnostic-git-mcp/config.yaml)")
-	serve.Flags().StringVar(&f.envFile, flagEnvFile, "", "env file for secrets (default: $AGM_ENV_FILE, ./.env, ~/.config/agnostic-git-mcp/.env)")
+	serve.Flags().StringVarP(&f.config, flagConfig, "c", "", "config file (default: $AGM_CONFIG, ./config.yaml, ~/.config/anvil/config.yaml)")
+	serve.Flags().StringVar(&f.envFile, flagEnvFile, "", "env file for secrets (default: $AGM_ENV_FILE, ./.env, ~/.config/anvil/.env)")
 	serve.Flags().StringVarP(&f.transport, flagTransport, "t", configuration.TransportStdio, "stdio or http")
 	serve.Flags().StringVar(&f.httpAddr, flagHTTPAddr, "", "listen address for http transport (default from config, 127.0.0.1:8765)")
 

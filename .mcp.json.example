@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "agnostic-git": {
+    "anvil": {
       "type": "stdio",
       "command": "${AGNOSTIC_GIT_MCP_BIN:-anvil}",
       "args": ["serve", "--transport", "stdio"],

@@ -1,4 +1,4 @@
-# Copy to config.yaml (or ~/.config/agnostic-git-mcp/config.yaml).
+# Copy to config.yaml (or ~/.config/anvil/config.yaml).
 # Environment variables override these values. Tokens are read from the environment only.
 app:
   transport: stdio            # stdio | http           (AGM_TRANSPORT)

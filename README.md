@@ -174,7 +174,7 @@ cover the whole workspace, so they need a workspace access token.
 **Just for you.** Run `make claude-add`, or add it by hand:
 
 ```sh
-claude mcp add --scope user --transport stdio agnostic-git -- "$(go env GOPATH)/bin/anvil" serve
+claude mcp add --scope user --transport stdio anvil -- "$(go env GOPATH)/bin/anvil" serve
 ```
 
 The server reads `BITBUCKET_*` from the environment Claude Code starts in. To pin values for this
@@ -182,7 +182,7 @@ server only, add `--env KEY=value` before `--transport`. That stores the value i
 
 **Using a `.env` file.** At startup the server loads the first file it finds among `--env-file`,
 `$AGM_ENV_FILE`, `./.env` (the project folder Claude Code starts it in) and
-`~/.config/agnostic-git-mcp/.env`. A variable set to a non-empty value in the real environment
+`~/.config/anvil/.env`. A variable set to a non-empty value in the real environment
 takes precedence over the file. Keep `.env` out of git.
 
 **For a team repository.** Copy `.mcp.json.example` to `.mcp.json` in that repository and commit it.
@@ -193,14 +193,14 @@ Tokens stay in each person's shell through `${BITBUCKET_API_TOKEN}`.
 ```json
 {
   "permissions": {
-    "allow": ["mcp__agnostic-git__get_*", "mcp__agnostic-git__list_*", "mcp__agnostic-git__search_code"],
-    "ask": ["mcp__agnostic-git__merge_pull_request", "mcp__agnostic-git__close_pull_request",
-            "mcp__agnostic-git__create_commit", "mcp__agnostic-git__delete_*"]
+    "allow": ["mcp__anvil__get_*", "mcp__anvil__list_*", "mcp__anvil__search_code"],
+    "ask": ["mcp__anvil__merge_pull_request", "mcp__anvil__close_pull_request",
+            "mcp__anvil__create_commit", "mcp__anvil__delete_*"]
   }
 }
 ```
 
-**Check it.** Run `claude mcp get agnostic-git`, or use `/mcp` inside a session.
+**Check it.** Run `claude mcp get anvil`, or use `/mcp` inside a session.
 `anvil tools` prints the tools your current config registers.
 
 ## Safety settings

@@ -9,7 +9,7 @@ GOBIN_DIR  := $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 
 CONFIG     ?= config.yaml
 TRANSPORT  ?= stdio
-MCP_NAME   ?= agnostic-git
+MCP_NAME   ?= anvil
 SCOPE      ?= local
 TEST_PKGS  := $(shell go list ./... | grep -v /internal/mock)
 

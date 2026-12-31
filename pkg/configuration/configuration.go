@@ -43,7 +43,7 @@ const (
 )
 
 // AppName is the default app.name and the directory name under ~/.config.
-const AppName = "agnostic-git-mcp"
+const AppName = "anvil"
 
 // Configuration file names, looked up in the working directory and in ~/.config/<AppName>.
 const (
@@ -191,8 +191,8 @@ func Default() *Schema {
 }
 
 // Load reads configuration. path may be empty: then $AGM_CONFIG, ./config.yaml and
-// ~/.config/agnostic-git-mcp/config.yaml are tried, and defaults are used when none exist.
-// envFile may be empty: then $AGM_ENV_FILE, ./.env and ~/.config/agnostic-git-mcp/.env are
+// ~/.config/anvil/config.yaml are tried, and defaults are used when none exist.
+// envFile may be empty: then $AGM_ENV_FILE, ./.env and ~/.config/anvil/.env are
 // tried. Environment variables override file values; a .env value is used only when the
 // process environment leaves that variable unset or empty.
 func Load(path, envFile string) (*Schema, error) {
