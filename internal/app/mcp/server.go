@@ -11,9 +11,9 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp/tool"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/constant"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/logx"
+	"github.com/vharaymonten/anvil/internal/app/mcp/tool"
+	"github.com/vharaymonten/anvil/internal/constant"
+	"github.com/vharaymonten/anvil/pkg/logx"
 )
 
 // HTTP transport paths and timeouts.

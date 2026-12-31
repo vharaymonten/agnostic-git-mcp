@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/constant"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/oauthx"
+	"github.com/vharaymonten/anvil/internal/constant"
+	"github.com/vharaymonten/anvil/internal/provider"
+	"github.com/vharaymonten/anvil/pkg/configuration"
+	"github.com/vharaymonten/anvil/pkg/errorx"
+	"github.com/vharaymonten/anvil/pkg/oauthx"
 )
 
 // Client is a minimal Bitbucket REST client: auth, retries, error mapping and pagination.

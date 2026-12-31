@@ -1,6 +1,6 @@
-BINARY     := agnostic-git-mcp
-PKG        := ./cmd/agnostic-git-mcp
-MODULE     := github.com/vharaymonten/agnostic-git-mcp
+BINARY     := anvil
+PKG        := ./cmd/anvil
+MODULE     := github.com/vharaymonten/anvil
 BIN_DIR    := bin
 VERSION    ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT     ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)

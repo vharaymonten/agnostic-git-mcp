@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents and humans working in **agnostic-git-mcp**.
+Guidance for AI coding agents and humans working in **anvil**.
 
 ## What this project is
 
@@ -23,7 +23,7 @@ this file wins for *style* and the design wins for *scope*.
 ## Layout
 
 ```
-cmd/agnostic-git-mcp/       cobra entrypoint: flags, load config, app.New, run
+cmd/anvil/                  cobra entrypoint: flags, load config, app.New, run
 internal/
   app/app.go                composition root: wires every dependency, picks the provider
   app/mcp/                  MCP server and transports (stdio, HTTP)
@@ -154,7 +154,7 @@ something, follow the existing code here, then lion-apac if you have access to i
 Run `make help` for the full list.
 
 ```
-make build         # build bin/agnostic-git-mcp
+make build         # build bin/anvil
 make run           # build, then serve (TRANSPORT=stdio|http, CONFIG=config.yaml if present)
 make claude-add    # install and register with Claude Code as "agnostic-git" (SCOPE=local|user)
 make fmt           # format code
@@ -165,7 +165,7 @@ make tools         # install golangci-lint and lefthook, set up the pre-commit h
 ```
 
 Give every new Makefile target a `# description` comment so `make help` lists it. The module path is
-`github.com/vharaymonten/agnostic-git-mcp`; to change it, update `go.mod`, the imports and the Makefile's `MODULE`.
+`github.com/vharaymonten/anvil`; to change it, update `go.mod`, the imports and the Makefile's `MODULE`.
 
 ## Don'ts
 

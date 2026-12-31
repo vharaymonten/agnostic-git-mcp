@@ -13,7 +13,7 @@ import (
 	context "context"
 	reflect "reflect"
 
-	entity "github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	entity "github.com/vharaymonten/anvil/internal/entity"
 	gomock "go.uber.org/mock/gomock"
 )
 

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/anvil/internal/entity"
+	"github.com/vharaymonten/anvil/internal/provider"
+	"github.com/vharaymonten/anvil/pkg/configuration"
+	"github.com/vharaymonten/anvil/pkg/errorx"
 )
 
 // Provider is the Azure DevOps Services implementation of provider.ProviderItf.

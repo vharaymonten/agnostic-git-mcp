@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/constant"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/anvil/internal/constant"
+	"github.com/vharaymonten/anvil/internal/entity"
+	"github.com/vharaymonten/anvil/internal/provider"
+	"github.com/vharaymonten/anvil/pkg/configuration"
+	"github.com/vharaymonten/anvil/pkg/errorx"
 )
 
 // Client is a minimal Azure DevOps REST client: auth, retries, error mapping and paths.

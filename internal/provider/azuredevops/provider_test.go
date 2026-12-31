@@ -16,9 +16,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/anvil/internal/entity"
+	"github.com/vharaymonten/anvil/pkg/configuration"
+	"github.com/vharaymonten/anvil/pkg/errorx"
 	"github.com/zalando/go-keyring"
 )
 
@@ -192,7 +192,7 @@ func TestAuth_OAuth(t *testing.T) {
 
 	_, err := p.Repositories().Get(context.Background(), api)
 	assert.Equal(t, errorx.CodePermission, errorx.GetCode(err))
-	assert.Contains(t, errorx.GetMessage(err), "agnostic-git-mcp login azuredevops")
+	assert.Contains(t, errorx.GetMessage(err), "anvil login azuredevops")
 	assert.Empty(t, f.reqs)
 
 	require.NoError(t, keyring.Set(configuration.AppName, "azuredevops:tenant:app", "refresh-1"))

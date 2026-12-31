@@ -10,8 +10,8 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/unidiff"
+	"github.com/vharaymonten/anvil/internal/entity"
+	"github.com/vharaymonten/anvil/pkg/unidiff"
 )
 
 // versionPair is a comparison: changes on target since base. common compares target with

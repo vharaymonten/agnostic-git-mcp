@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/anvil/internal/entity"
+	"github.com/vharaymonten/anvil/pkg/errorx"
 )
 
 // Azure DevOps keeps pull request comments in threads: a thread has a file anchor and a

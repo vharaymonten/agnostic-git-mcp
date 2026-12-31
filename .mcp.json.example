@@ -2,7 +2,7 @@
   "mcpServers": {
     "agnostic-git": {
       "type": "stdio",
-      "command": "${AGNOSTIC_GIT_MCP_BIN:-agnostic-git-mcp}",
+      "command": "${AGNOSTIC_GIT_MCP_BIN:-anvil}",
       "args": ["serve", "--transport", "stdio"],
       "env": {
         "BITBUCKET_AUTH_TYPE": "${BITBUCKET_AUTH_TYPE:-}",

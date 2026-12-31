@@ -1,4 +1,4 @@
-# agnostic-git-mcp
+# anvil
 
 An MCP server in Go that gives Claude Code (or any MCP client) one set of git hosting tools:
 pull requests, inline and general comments, reviews, merges, commits, branches, files and code search.
@@ -12,7 +12,7 @@ The server calls the Bitbucket REST API 2.0 and the Azure DevOps REST API 7.1 di
 ## Quick start
 
 ```sh
-make build                 # bin/agnostic-git-mcp
+make build                 # bin/anvil
 make test                  # unit + end-to-end tests (fake hosts, no network)
 make install               # go install into $(go env GOPATH)/bin
 make run                   # stdio server; make run TRANSPORT=http serves http://127.0.0.1:8765/mcp
@@ -93,8 +93,8 @@ With auth type `oauth` you sign in once in the browser, and the server acts as y
 its access by itself. Each host has its own sign-in: a Microsoft one does not work on Bitbucket.
 
 ```sh
-agnostic-git-mcp login azuredevops   # or: login bitbucket
-agnostic-git-mcp logout azuredevops  # removes the sign-in from this computer
+anvil login azuredevops   # or: login bitbucket
+anvil logout azuredevops  # removes the sign-in from this computer
 ```
 
 The sign-in is a refresh token kept in the system keychain (macOS Keychain, Windows Credential
@@ -174,7 +174,7 @@ cover the whole workspace, so they need a workspace access token.
 **Just for you.** Run `make claude-add`, or add it by hand:
 
 ```sh
-claude mcp add --scope user --transport stdio agnostic-git -- "$(go env GOPATH)/bin/agnostic-git-mcp" serve
+claude mcp add --scope user --transport stdio agnostic-git -- "$(go env GOPATH)/bin/anvil" serve
 ```
 
 The server reads `BITBUCKET_*` from the environment Claude Code starts in. To pin values for this
@@ -201,7 +201,7 @@ Tokens stay in each person's shell through `${BITBUCKET_API_TOKEN}`.
 ```
 
 **Check it.** Run `claude mcp get agnostic-git`, or use `/mcp` inside a session.
-`agnostic-git-mcp tools` prints the tools your current config registers.
+`anvil tools` prints the tools your current config registers.
 
 ## Safety settings
 
@@ -234,7 +234,7 @@ Bitbucket specifics:
 ## Layout
 
 ```
-cmd/agnostic-git-mcp     cobra CLI: serve, tools, version
+cmd/anvil                cobra CLI: serve, tools, version
 internal/app             composition root; app/mcp = server + transports; app/mcp/tool = one handler per tool
 internal/service         use cases + guard decorator (read-only, destructive, allowlist)
 internal/provider        ProviderItf (the agnostic seam); provider/bitbucket, provider/azuredevops = REST client, models, mappers

@@ -13,11 +13,11 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
-	appmcp "github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp/tool"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider/azuredevops"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/service"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
+	appmcp "github.com/vharaymonten/anvil/internal/app/mcp"
+	"github.com/vharaymonten/anvil/internal/app/mcp/tool"
+	"github.com/vharaymonten/anvil/internal/provider/azuredevops"
+	"github.com/vharaymonten/anvil/internal/service"
+	"github.com/vharaymonten/anvil/pkg/configuration"
 )
 
 // TestIntegration_AzureDevOpsReadTools calls every read tool through MCP against live

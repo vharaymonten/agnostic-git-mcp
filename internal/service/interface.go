@@ -7,7 +7,7 @@ package service
 import (
 	"context"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
+	"github.com/vharaymonten/anvil/internal/entity"
 )
 
 // RepositoryServiceItf reads repositories.

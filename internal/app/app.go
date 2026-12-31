@@ -6,15 +6,15 @@ import (
 	"context"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp/tool"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider/azuredevops"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider/bitbucket"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/service"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/logx"
+	"github.com/vharaymonten/anvil/internal/app/mcp"
+	"github.com/vharaymonten/anvil/internal/app/mcp/tool"
+	"github.com/vharaymonten/anvil/internal/provider"
+	"github.com/vharaymonten/anvil/internal/provider/azuredevops"
+	"github.com/vharaymonten/anvil/internal/provider/bitbucket"
+	"github.com/vharaymonten/anvil/internal/service"
+	"github.com/vharaymonten/anvil/pkg/configuration"
+	"github.com/vharaymonten/anvil/pkg/errorx"
+	"github.com/vharaymonten/anvil/pkg/logx"
 )
 
 // System holds the running application's dependencies.

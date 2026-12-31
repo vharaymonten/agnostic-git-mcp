@@ -3,7 +3,7 @@ package tool
 import (
 	"context"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/dto"
+	"github.com/vharaymonten/anvil/internal/dto"
 )
 
 func (h *Handler) registerRepository(r *registrar) {

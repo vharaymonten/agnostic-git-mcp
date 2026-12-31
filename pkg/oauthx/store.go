@@ -3,7 +3,7 @@ package oauthx
 import (
 	"errors"
 
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/anvil/pkg/errorx"
 	"github.com/zalando/go-keyring"
 )
 

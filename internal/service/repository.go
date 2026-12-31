@@ -3,8 +3,8 @@ package service
 import (
 	"context"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider"
+	"github.com/vharaymonten/anvil/internal/entity"
+	"github.com/vharaymonten/anvil/internal/provider"
 )
 
 // RepositoryService implements RepositoryServiceItf.

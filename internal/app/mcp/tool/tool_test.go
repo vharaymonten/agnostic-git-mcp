@@ -14,12 +14,12 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	appmcp "github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/app/mcp/tool"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/dto"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider/bitbucket"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/service"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
+	appmcp "github.com/vharaymonten/anvil/internal/app/mcp"
+	"github.com/vharaymonten/anvil/internal/app/mcp/tool"
+	"github.com/vharaymonten/anvil/internal/dto"
+	"github.com/vharaymonten/anvil/internal/provider/bitbucket"
+	"github.com/vharaymonten/anvil/internal/service"
+	"github.com/vharaymonten/anvil/pkg/configuration"
 )
 
 // session runs the whole stack (tools, services, guard, Bitbucket provider) against a fake

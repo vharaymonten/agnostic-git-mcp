@@ -17,9 +17,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/anvil/internal/entity"
+	"github.com/vharaymonten/anvil/pkg/configuration"
+	"github.com/vharaymonten/anvil/pkg/errorx"
 	"github.com/zalando/go-keyring"
 )
 
@@ -481,7 +481,7 @@ func TestClient_OAuth(t *testing.T) {
 	}, srv.Client())
 
 	_, err := p.Repositories().Get(context.Background(), acme)
-	assert.Contains(t, errorx.GetMessage(err), "agnostic-git-mcp login bitbucket")
+	assert.Contains(t, errorx.GetMessage(err), "anvil login bitbucket")
 
 	require.NoError(t, keyring.Set(configuration.AppName, "bitbucket:key", "refresh-1"))
 	_, err = p.Repositories().Get(context.Background(), acme)

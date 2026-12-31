@@ -1,4 +1,4 @@
-// Command agnostic-git-mcp is an MCP server that exposes git hosting (Bitbucket first)
+// Command anvil is an MCP server that exposes git hosting (Bitbucket first)
 // as provider-neutral tools.
 package main
 
@@ -11,11 +11,11 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/app"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/constant"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/logx"
+	"github.com/vharaymonten/anvil/internal/app"
+	"github.com/vharaymonten/anvil/internal/constant"
+	"github.com/vharaymonten/anvil/pkg/configuration"
+	"github.com/vharaymonten/anvil/pkg/errorx"
+	"github.com/vharaymonten/anvil/pkg/logx"
 )
 
 // Command-line flags.

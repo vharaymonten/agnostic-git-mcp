@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/anvil/internal/entity"
+	"github.com/vharaymonten/anvil/internal/provider"
+	"github.com/vharaymonten/anvil/pkg/errorx"
 )
 
 type commitAPI struct {

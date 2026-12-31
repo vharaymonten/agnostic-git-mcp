@@ -1,4 +1,4 @@
-module github.com/vharaymonten/agnostic-git-mcp
+module github.com/vharaymonten/anvil
 
 go 1.25.0
 

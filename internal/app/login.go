@@ -8,11 +8,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider/azuredevops"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/provider/bitbucket"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/configuration"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/oauthx"
+	"github.com/vharaymonten/anvil/internal/provider/azuredevops"
+	"github.com/vharaymonten/anvil/internal/provider/bitbucket"
+	"github.com/vharaymonten/anvil/pkg/configuration"
+	"github.com/vharaymonten/anvil/pkg/errorx"
+	"github.com/vharaymonten/anvil/pkg/oauthx"
 )
 
 // loginTimeout bounds how long Login waits for the browser, tokenTimeout its token request.

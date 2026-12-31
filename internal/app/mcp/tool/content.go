@@ -3,9 +3,9 @@ package tool
 import (
 	"context"
 
-	"github.com/vharaymonten/agnostic-git-mcp/internal/dto"
-	"github.com/vharaymonten/agnostic-git-mcp/internal/entity"
-	"github.com/vharaymonten/agnostic-git-mcp/pkg/errorx"
+	"github.com/vharaymonten/anvil/internal/dto"
+	"github.com/vharaymonten/anvil/internal/entity"
+	"github.com/vharaymonten/anvil/pkg/errorx"
 )
 
 func (h *Handler) registerContent(r *registrar) {
