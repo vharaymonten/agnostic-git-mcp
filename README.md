@@ -26,6 +26,7 @@ export BITBUCKET_EMAIL=you@example.com
 export BITBUCKET_API_TOKEN=...          # Atlassian API token, scopes listed under "Token access" below
 export BITBUCKET_WORKSPACE=acme         # lets tools accept "repo" instead of "acme/repo"
 # or: BITBUCKET_AUTH_TYPE=access_token BITBUCKET_ACCESS_TOKEN=...   (workspace/project/repo access token)
+# or: BITBUCKET_AUTH_TYPE=oauth, then sign in as shown under "Sign in with a browser"
 ```
 
 ## Azure DevOps
@@ -39,6 +40,7 @@ export AZURE_DEVOPS_ORGANIZATIONS=contoso,fabrikam   # first one is the default 
 export AZURE_DEVOPS_PROJECT=web         # optional: lets tools accept "repo" alone
 export ENTRA_TENANT_ID=... ENTRA_APPLICATION_ID=... ENTRA_CLIENT_SECRET=...
 # or: AZURE_DEVOPS_AUTH_TYPE=pat AZURE_DEVOPS_PAT=...
+# or: AZURE_DEVOPS_AUTH_TYPE=oauth, then sign in as shown under "Sign in with a browser"
 ```
 
 **Service principal (the default).** The server gets tokens from Microsoft Entra ID with the
@@ -61,7 +63,7 @@ Azure DevOps specifics:
 - `merge_pull_request` completes the pull request: `merge_commit` is a no-fast-forward merge,
   `squash` is squash, and `fast_forward` is rebase and fast-forward. Completion runs in the
   background, so the tool polls until it finishes or returns `pending`. Branch policies apply.
-- `review_pull_request` votes as the service principal: approve (10), request changes
+- `review_pull_request` votes as the signed-in identity (the service principal or you): approve (10), request changes
   (waiting for author, -5), or reset (0).
 - Reviewers can be given as user ids (GUIDs) or email addresses.
 - Comment ids combine the thread and the comment: comment 3 of thread 138 is `1380003`.
@@ -85,9 +87,41 @@ AGM_ENV_FILE=$PWD/.env AZDO_IT_REPO=org/project/repo AZDO_IT_PR=42 \
   go test -tags integration -run Integration -v ./internal/provider/azuredevops/
 ```
 
+## Sign in with a browser
+
+With auth type `oauth` you sign in once in the browser, and the server acts as you and renews
+its access by itself. Each host has its own sign-in: a Microsoft one does not work on Bitbucket.
+
+```sh
+agnostic-git-mcp login azuredevops   # or: login bitbucket
+agnostic-git-mcp logout azuredevops  # removes the sign-in from this computer
+```
+
+The sign-in is a refresh token kept in the system keychain (macOS Keychain, Windows Credential
+Manager or Linux Secret Service). Other programs running as you may be able to read it. `logout`
+deletes it here but does not revoke it at the host. After signing in as someone else, restart the
+server. This auth type works with the stdio transport only, because over HTTP every caller would
+act as you.
+
+**Azure DevOps.** Set `AZURE_DEVOPS_AUTH_TYPE=oauth`, `ENTRA_TENANT_ID` and
+`ENTRA_APPLICATION_ID`; no client secret is used. In the Entra admin center, on the app registration:
+
+1. **Authentication**: add the **Mobile and desktop applications** platform with the redirect URI
+   `http://localhost`, and turn on **Allow public client flows**.
+2. **API permissions**: add **Azure DevOps** delegated permissions for code: `vso.code` for read
+   tools, `vso.code_write` for write tools. Grant admin consent if your tenant requires it.
+
+You need a work or school account; personal Microsoft accounts are not supported.
+
+**Bitbucket.** Create a consumer under **Workspace settings > OAuth consumers** with the callback
+URL `http://localhost:8766/callback` and the permissions listed under "Access token" below. Then set
+`BITBUCKET_AUTH_TYPE=oauth`, `BITBUCKET_OAUTH_CLIENT_ID` (the key) and
+`BITBUCKET_OAUTH_CLIENT_SECRET` (the secret). Bitbucket needs the secret on every renewal, so keep it set.
+
 ## Token access
 
-You can authenticate with an **Atlassian API token** (the default) or a Bitbucket **access token**.
+You can authenticate with an **Atlassian API token** (the default), a Bitbucket **access token**, or
+a browser sign-in (above).
 Bitbucket app passwords are not supported because Atlassian has switched them off.
 
 ### Atlassian API token (`BITBUCKET_AUTH_TYPE=api_token`, the default)

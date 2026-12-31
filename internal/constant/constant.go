@@ -13,3 +13,6 @@ const ServerName = "agnostic-git-mcp"
 
 // ServerTitle is the display name MCP clients show.
 const ServerTitle = "Agnostic Git"
+
+// LoginCommand signs the user in; error messages point to it.
+const LoginCommand = ServerName + " login"

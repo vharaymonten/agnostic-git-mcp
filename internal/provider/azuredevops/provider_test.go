@@ -19,6 +19,7 @@ import (
 	"agnostic-git-mcp/pkg/errorx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/zalando/go-keyring"
 )
 
 // recorded is one request the fake Azure DevOps received.
@@ -181,6 +182,32 @@ func TestAuth_PAT(t *testing.T) {
 	assert.Equal(t, "", user)
 	assert.Equal(t, "pat-1", pass)
 	assert.Empty(t, f.calls(tokenPath))
+}
+
+func TestAuth_OAuth(t *testing.T) {
+	keyring.MockInit()
+	p, f := newFake(t, map[string]http.HandlerFunc{
+		"GET " + repoBase: jsonBody(`{"name":"api","project":{"name":"web"}}`),
+	}, func(c *configuration.AzureDevOps) { c.AuthType = configuration.AuthOAuth })
+
+	_, err := p.Repositories().Get(context.Background(), api)
+	assert.Equal(t, errorx.CodePermission, errorx.GetCode(err))
+	assert.Contains(t, errorx.GetMessage(err), "agnostic-git-mcp login azuredevops")
+	assert.Empty(t, f.reqs)
+
+	require.NoError(t, keyring.Set(configuration.AppName, "azuredevops:tenant:app", "refresh-1"))
+	_, err = p.Repositories().Get(context.Background(), api)
+	require.NoError(t, err)
+	assert.Equal(t, "Bearer tok-1", f.one("GET "+repoBase).Header.Get("Authorization"))
+
+	tok := f.one(tokenPath)
+	form, err := url.ParseQuery(tok.Body)
+	require.NoError(t, err)
+	assert.Equal(t, "refresh_token", form.Get("grant_type"))
+	assert.Equal(t, "refresh-1", form.Get("refresh_token"))
+	assert.Equal(t, "app", form.Get("client_id"))
+	assert.False(t, form.Has("client_secret"), "Entra ID refuses a secret from a public client")
+	assert.Empty(t, tok.Header.Get("Authorization"))
 }
 
 func TestAuth_MissingCredentials(t *testing.T) {

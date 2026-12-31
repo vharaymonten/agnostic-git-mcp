@@ -188,6 +188,9 @@ func (c *Client) missingCredentialsHint() string {
 	if c.cfg.AuthType == configuration.AuthPAT {
 		return "Azure DevOps credentials missing: set " + configuration.EnvAzureDevOpsPAT
 	}
+	if c.cfg.AuthType == configuration.AuthOAuth {
+		return oauthHint
+	}
 	return "Azure DevOps credentials missing: set " + configuration.EnvEntraTenantID + ", " +
 		configuration.EnvEntraApplicationID + " and " + configuration.EnvEntraClientSecret
 }

@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -27,9 +28,19 @@ const (
 
 func main() {
 	if err := newRootCommand().Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", errorx.GetMessage(err))
+		fmt.Fprintln(os.Stderr, "error:", errorText(err))
 		os.Exit(1)
 	}
+}
+
+// errorText keeps the text of errors from outside the application, such as cobra's unknown
+// command, which errorx.GetMessage would hide behind "internal error".
+func errorText(err error) string {
+	var e *errorx.Error
+	if errors.As(err, &e) {
+		return errorx.GetMessage(err)
+	}
+	return err.Error()
 }
 
 type serveFlags struct {
@@ -78,6 +89,41 @@ func newRootCommand() *cobra.Command {
 	tools.Flags().StringVarP(&f.config, flagConfig, "c", "", "config file")
 	tools.Flags().StringVar(&f.envFile, flagEnvFile, "", "env file for secrets")
 
+	login := &cobra.Command{
+		Use:   "login [bitbucket|azuredevops]",
+		Short: "Sign in to a git host in the browser, for auth type oauth",
+		Long: "Sign in in the browser and keep the sign-in in the system keychain. Without an argument " +
+			"it signs in to the configured provider.",
+		Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
+		ValidArgs: []string{configuration.ProviderBitbucket, configuration.ProviderAzureDevOps},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := configuration.Load(f.config, f.envFile)
+			if err != nil {
+				return err
+			}
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			return app.Login(ctx, cfg, firstArg(args), cmd.ErrOrStderr())
+		},
+	}
+	logout := &cobra.Command{
+		Use:       "logout [bitbucket|azuredevops]",
+		Short:     "Remove a sign-in from this computer",
+		Args:      login.Args,
+		ValidArgs: login.ValidArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := configuration.Load(f.config, f.envFile)
+			if err != nil {
+				return err
+			}
+			return app.Logout(cfg, firstArg(args), cmd.ErrOrStderr())
+		},
+	}
+	for _, c := range []*cobra.Command{login, logout} {
+		c.Flags().StringVarP(&f.config, flagConfig, "c", "", "config file")
+		c.Flags().StringVar(&f.envFile, flagEnvFile, "", "env file for secrets")
+	}
+
 	version := &cobra.Command{
 		Use:   "version",
 		Short: "Print the version",
@@ -94,8 +140,15 @@ func newRootCommand() *cobra.Command {
 		RunE:          serve.RunE,
 	}
 	root.Flags().AddFlagSet(serve.Flags())
-	root.AddCommand(serve, tools, version)
+	root.AddCommand(serve, login, logout, tools, version)
 	return root
+}
+
+func firstArg(args []string) string {
+	if len(args) == 0 {
+		return ""
+	}
+	return args[0]
 }
 
 func runServe(parent context.Context, f *serveFlags, transportSet, addrSet bool) error {

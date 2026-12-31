@@ -35,7 +35,7 @@ internal/
   dto/                      tool input and output schemas
   constant/                 build info and shared protocol constants
   mock/                     mockgen output, never edited by hand
-pkg/                        reusable, app-agnostic: configuration, errorx, logx, ptr, unidiff
+pkg/                        reusable, app-agnostic: configuration, errorx, logx, oauthx, ptr, unidiff
 ```
 
 Calls go tool → service → guard → provider. Tools see `dto` and `entity`; services and
@@ -102,6 +102,8 @@ something, follow the existing code here, then lion-apac if you have access to i
 - Settings live in `config.yaml` (with a committed `config.yaml.example`). viper reads the file,
   then `applyEnv` applies env vars explicitly. Don't use mergo: it can't override `true` with `false`.
 - Secrets (`BITBUCKET_API_TOKEN`, etc.) come **only** from the environment or `.env`, never from YAML.
+  The one exception is the refresh token saved by `login`: it lives in the system keychain
+  (`oauthx.KeyringStore`), never in a file.
 
 ### Testing
 - Write **table-driven tests** with `testify/assert` (`require` for preconditions) and `t.Run(tt.name, ...)`.

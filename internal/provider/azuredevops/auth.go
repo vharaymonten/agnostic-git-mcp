@@ -13,6 +13,7 @@ import (
 	"agnostic-git-mcp/internal/constant"
 	"agnostic-git-mcp/pkg/configuration"
 	"agnostic-git-mcp/pkg/errorx"
+	"agnostic-git-mcp/pkg/oauthx"
 )
 
 // authorizer sets the Authorization header on a request.
@@ -23,8 +24,11 @@ type authorizer interface {
 }
 
 func newAuthorizer(cfg configuration.AzureDevOps, hc *http.Client) authorizer {
-	if cfg.AuthType == configuration.AuthPAT {
+	switch cfg.AuthType {
+	case configuration.AuthPAT:
 		return patAuth{pat: cfg.PAT}
+	case configuration.AuthOAuth:
+		return userAuth{src: oauthx.NewSource(oauthConfig(cfg), oauthx.NewKeyringStore(configuration.AppName), hc)}
 	}
 	return &entraAuth{cfg: cfg, http: hc, now: time.Now}
 }
@@ -38,6 +42,20 @@ func (a patAuth) authorize(_ context.Context, req *http.Request) error {
 }
 
 func (patAuth) invalidate() {}
+
+// userAuth sends the access token of the person who ran the login command.
+type userAuth struct{ src *oauthx.Source }
+
+func (a userAuth) authorize(ctx context.Context, req *http.Request) error {
+	tok, err := a.src.Token(ctx)
+	if err != nil {
+		return err
+	}
+	req.Header.Set(constant.HeaderAuthorization, constant.BearerPrefix+tok)
+	return nil
+}
+
+func (a userAuth) invalidate() { a.src.Invalidate() }
 
 // entraAuth gets tokens for a Microsoft Entra ID service principal with the OAuth 2.0
 // client credentials flow, and caches one until shortly before it expires.
@@ -81,8 +99,7 @@ func (a *entraAuth) get(ctx context.Context) (string, error) {
 		"client_secret": {a.cfg.ClientSecret},
 		"scope":         {devOpsScope},
 	}
-	u := strings.TrimRight(a.cfg.AuthorityURL, "/") + "/" + url.PathEscape(a.cfg.TenantID) + "/oauth2/v2.0/token"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, strings.NewReader(form.Encode()))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, entraURL(a.cfg, "token"), strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", errorx.E(err, errorx.CodeInternal)
 	}

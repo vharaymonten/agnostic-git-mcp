@@ -192,3 +192,25 @@ func TestWithEnvFile(t *testing.T) {
 		})
 	}
 }
+
+func TestValidate_OAuthNeedsStdio(t *testing.T) {
+	tests := []struct {
+		name      string
+		provider  string
+		transport string
+		wantErr   bool
+	}{
+		{name: "bitbucket stdio", provider: ProviderBitbucket, transport: TransportStdio},
+		{name: "bitbucket http", provider: ProviderBitbucket, transport: TransportHTTP, wantErr: true},
+		{name: "azure stdio", provider: ProviderAzureDevOps, transport: TransportStdio},
+		{name: "azure http", provider: ProviderAzureDevOps, transport: TransportHTTP, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := Default()
+			cfg.App.Transport, cfg.Provider.Default = tt.transport, tt.provider
+			cfg.Provider.Bitbucket.AuthType, cfg.Provider.AzureDevOps.AuthType = AuthOAuth, AuthOAuth
+			assert.Equal(t, tt.wantErr, cfg.Validate() != nil)
+		})
+	}
+}

@@ -27,6 +27,9 @@ const (
 	ProviderAzureDevOps = "azuredevops"
 )
 
+// AuthOAuth is the auth type, on any provider, that uses the login command's sign-in.
+const AuthOAuth = "oauth"
+
 // Bitbucket auth types.
 const (
 	AuthAPIToken    = "api_token"
@@ -56,6 +59,7 @@ const (
 	defaultAllowRepos           = "*"
 	defaultTimeout              = 30 * time.Second
 	defaultBitbucketBaseURL     = "https://api.bitbucket.org/2.0"
+	defaultBitbucketOAuthURL    = "https://bitbucket.org/site/oauth2"
 	defaultAzureDevOpsBaseURL   = "https://dev.azure.com"
 	defaultAzureDevOpsSearchURL = "https://almsearch.dev.azure.com"
 	defaultAzureDevOpsIdentURL  = "https://vssps.dev.azure.com"
@@ -111,6 +115,11 @@ type Bitbucket struct {
 	Email       string        `mapstructure:"-"`
 	APIToken    string        `mapstructure:"-"`
 	AccessToken string        `mapstructure:"-"`
+	// OAuthURL is where the OAuth authorize and access_token endpoints live.
+	OAuthURL string `mapstructure:"oauth_url"`
+	// OAuthClientID and OAuthClientSecret are an OAuth consumer's key and secret.
+	OAuthClientID     string `mapstructure:"-"`
+	OAuthClientSecret string `mapstructure:"-"`
 }
 
 // AzureDevOps holds Azure DevOps Services settings. Secrets come from env only.
@@ -127,7 +136,8 @@ type AzureDevOps struct {
 	// Project is a default project in the first organization, so a bare repo name works.
 	Project string        `mapstructure:"project"`
 	Timeout time.Duration `mapstructure:"timeout"`
-	// TenantID, ClientID and ClientSecret are a Microsoft Entra ID service principal.
+	// TenantID, ClientID and ClientSecret are a Microsoft Entra ID app. Auth type oauth
+	// does not use the secret.
 	TenantID     string `mapstructure:"-"`
 	ClientID     string `mapstructure:"-"`
 	ClientSecret string `mapstructure:"-"`
@@ -158,6 +168,7 @@ func Default() *Schema {
 			AllowRepos: []string{defaultAllowRepos},
 			Bitbucket: Bitbucket{
 				BaseURL:  defaultBitbucketBaseURL,
+				OAuthURL: defaultBitbucketOAuthURL,
 				AuthType: AuthAPIToken,
 				Timeout:  defaultTimeout,
 			},
@@ -319,6 +330,8 @@ func applyEnv(cfg *Schema, lookup func(string) (string, bool)) error {
 	str(EnvBitbucketEmail, &cfg.Provider.Bitbucket.Email)
 	str(EnvBitbucketAPIToken, &cfg.Provider.Bitbucket.APIToken)
 	str(EnvBitbucketAccessToken, &cfg.Provider.Bitbucket.AccessToken)
+	str(EnvBitbucketOAuthClientID, &cfg.Provider.Bitbucket.OAuthClientID)
+	str(EnvBitbucketOAuthClientSecret, &cfg.Provider.Bitbucket.OAuthClientSecret)
 
 	az := &cfg.Provider.AzureDevOps
 	str(EnvAzureDevOpsBaseURL, &az.BaseURL)
@@ -345,21 +358,25 @@ func (s *Schema) Validate() error {
 	switch s.Provider.Default {
 	case ProviderBitbucket:
 		switch s.Provider.Bitbucket.AuthType {
-		case AuthAPIToken, AuthAccessToken:
+		case AuthAPIToken, AuthAccessToken, AuthOAuth:
 		default:
-			return errorx.E(errorx.CodeConfig, errorx.Message("provider.bitbucket.auth_type must be api_token or access_token"))
+			return errorx.E(errorx.CodeConfig, errorx.Message("provider.bitbucket.auth_type must be api_token, access_token or oauth"))
 		}
 	case ProviderAzureDevOps:
 		switch s.Provider.AzureDevOps.AuthType {
-		case AuthServicePrincipal, AuthPAT:
+		case AuthServicePrincipal, AuthPAT, AuthOAuth:
 		default:
-			return errorx.E(errorx.CodeConfig, errorx.Message("provider.azuredevops.auth_type must be service_principal or pat"))
+			return errorx.E(errorx.CodeConfig, errorx.Message("provider.azuredevops.auth_type must be service_principal, pat or oauth"))
 		}
 		if s.Provider.AzureDevOps.Project != "" && len(s.Provider.AzureDevOps.Organizations) == 0 {
 			return errorx.E(errorx.CodeConfig, errorx.Message("provider.azuredevops.project needs provider.azuredevops.organizations"))
 		}
 	default:
 		return errorx.E(errorx.CodeConfig, errorx.Message("provider.default must be bitbucket or azuredevops"))
+	}
+	// Over HTTP every caller would act as the one person who signed in.
+	if s.App.Transport == TransportHTTP && s.authType() == AuthOAuth {
+		return errorx.E(errorx.CodeConfig, errorx.Message("auth_type oauth is one person's sign-in, so it works with app.transport stdio only"))
 	}
 	if s.Limits.PageSize <= 0 || s.Limits.MaxPageSize < s.Limits.PageSize {
 		return errorx.E(errorx.CodeConfig, errorx.Message("limits.page_size must be > 0 and <= limits.max_page_size"))
@@ -370,18 +387,34 @@ func (s *Schema) Validate() error {
 	return nil
 }
 
-// HasCredentials reports whether the configured Bitbucket auth type has its secrets set.
+// authType is the auth type of the provider in use.
+func (s *Schema) authType() string {
+	if s.Provider.Default == ProviderAzureDevOps {
+		return s.Provider.AzureDevOps.AuthType
+	}
+	return s.Provider.Bitbucket.AuthType
+}
+
+// HasCredentials reports whether the configured Bitbucket auth type has its settings. For
+// oauth that is the consumer; whether someone has signed in is known on first use.
 func (b Bitbucket) HasCredentials() bool {
-	if b.AuthType == AuthAccessToken {
+	switch b.AuthType {
+	case AuthAccessToken:
 		return b.AccessToken != ""
+	case AuthOAuth:
+		return b.OAuthClientID != "" && b.OAuthClientSecret != ""
 	}
 	return b.Email != "" && b.APIToken != ""
 }
 
-// HasCredentials reports whether the configured Azure DevOps auth type has its secrets set.
+// HasCredentials reports whether the configured Azure DevOps auth type has its settings. For
+// oauth that is the app; whether someone has signed in is known on first use.
 func (a AzureDevOps) HasCredentials() bool {
-	if a.AuthType == AuthPAT {
+	switch a.AuthType {
+	case AuthPAT:
 		return a.PAT != ""
+	case AuthOAuth:
+		return a.TenantID != "" && a.ClientID != ""
 	}
 	return a.TenantID != "" && a.ClientID != "" && a.ClientSecret != ""
 }

@@ -20,6 +20,7 @@ import (
 	"agnostic-git-mcp/pkg/errorx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/zalando/go-keyring"
 )
 
 // recorded is one request the fake Bitbucket received.
@@ -450,4 +451,44 @@ func TestClient_MissingCredentials(t *testing.T) {
 	_, err := p.Repositories().Get(context.Background(), acme)
 	assert.Equal(t, errorx.CodePermission, errorx.GetCode(err))
 	assert.Contains(t, errorx.GetMessage(err), "BITBUCKET_API_TOKEN")
+}
+
+func TestClient_OAuth(t *testing.T) {
+	keyring.MockInit()
+	var tokens, calls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/oauth/access_token" {
+			tokens++
+			user, pass, _ := r.BasicAuth()
+			assert.Equal(t, "key:secret", user+":"+pass)
+			assert.Equal(t, "refresh_token", r.FormValue("grant_type"))
+			_, _ = w.Write([]byte(`{"access_token":"tok-1","expires_in":7200,"refresh_token":"refresh-1"}`))
+			return
+		}
+		calls++
+		assert.Equal(t, "Bearer tok-1", r.Header.Get("Authorization"))
+		if calls == 1 {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"full_name":"acme/api","name":"api"}`))
+	}))
+	defer srv.Close()
+	p := New(configuration.Bitbucket{
+		BaseURL: srv.URL, OAuthURL: srv.URL + "/oauth", AuthType: configuration.AuthOAuth,
+		OAuthClientID: "key", OAuthClientSecret: "secret",
+	}, srv.Client())
+
+	_, err := p.Repositories().Get(context.Background(), acme)
+	assert.Contains(t, errorx.GetMessage(err), "agnostic-git-mcp login bitbucket")
+
+	require.NoError(t, keyring.Set(configuration.AppName, "bitbucket:key", "refresh-1"))
+	_, err = p.Repositories().Get(context.Background(), acme)
+	assert.Contains(t, errorx.GetMessage(err), "OAuth consumer")
+	for range 2 {
+		_, err = p.Repositories().Get(context.Background(), acme)
+		require.NoError(t, err)
+	}
+	assert.Equal(t, 2, tokens, "a 401 drops the cached token, a success keeps it")
 }

@@ -1,6 +1,10 @@
 package bitbucket
 
-import "time"
+import (
+	"time"
+
+	"agnostic-git-mcp/pkg/configuration"
+)
 
 // repoFormat names the parts of a full repository name.
 const repoFormat = "workspace/repo"
@@ -69,3 +73,11 @@ const bbFormatMeta = "meta"
 
 // jsonNull is a JSON null kept in a json.RawMessage.
 const jsonNull = "null"
+
+// OAuth callback. The consumer's callback URL must be http://localhost:8766/callback.
+const (
+	oauthCallbackPort = 8766
+	oauthCallbackPath = "/callback"
+)
+
+const oauthHint = "Bitbucket sign-in needs " + configuration.EnvBitbucketOAuthClientID + " and " + configuration.EnvBitbucketOAuthClientSecret

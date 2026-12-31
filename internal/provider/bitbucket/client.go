@@ -18,6 +18,7 @@ import (
 	"agnostic-git-mcp/internal/provider"
 	"agnostic-git-mcp/pkg/configuration"
 	"agnostic-git-mcp/pkg/errorx"
+	"agnostic-git-mcp/pkg/oauthx"
 )
 
 // Client is a minimal Bitbucket REST client: auth, retries, error mapping and pagination.
@@ -25,6 +26,7 @@ type Client struct {
 	baseURL string
 	cfg     configuration.Bitbucket
 	http    *http.Client
+	oauth   *oauthx.Source // used by auth type oauth only
 	sleep   func(context.Context, time.Duration)
 }
 
@@ -37,6 +39,7 @@ func NewClient(cfg configuration.Bitbucket, hc *http.Client) *Client {
 		baseURL: strings.TrimRight(cfg.BaseURL, "/"),
 		cfg:     cfg,
 		http:    hc,
+		oauth:   oauthx.NewSource(oauthConfig(cfg), oauthx.NewKeyringStore(configuration.AppName), hc),
 		sleep:   sleepCtx,
 	}
 }
@@ -114,6 +117,9 @@ func (c *Client) call(ctx context.Context, r request, out any) (*response, error
 	}
 
 	if resp.status >= 400 {
+		if resp.status == http.StatusUnauthorized {
+			c.oauth.Invalidate()
+		}
 		return resp, c.apiError(r, resp)
 	}
 	if out != nil && len(resp.body) > 0 {
@@ -138,7 +144,9 @@ func (c *Client) once(ctx context.Context, method, u string, payload []byte, con
 		req.Header.Set(constant.HeaderContentType, contentType)
 	}
 	req.Header.Set(constant.HeaderAccept, constant.MediaTypeJSON)
-	c.authorize(req)
+	if err := c.authorize(ctx, req); err != nil {
+		return nil, err
+	}
 
 	res, err := c.http.Do(req)
 	if err != nil {
@@ -156,17 +164,28 @@ func (c *Client) once(ctx context.Context, method, u string, payload []byte, con
 	return &response{status: res.StatusCode, header: res.Header, body: b}, nil
 }
 
-func (c *Client) authorize(req *http.Request) {
-	if c.cfg.AuthType == configuration.AuthAccessToken {
+func (c *Client) authorize(ctx context.Context, req *http.Request) error {
+	switch c.cfg.AuthType {
+	case configuration.AuthAccessToken:
 		req.Header.Set(constant.HeaderAuthorization, constant.BearerPrefix+c.cfg.AccessToken)
-		return
+	case configuration.AuthOAuth:
+		tok, err := c.oauth.Token(ctx)
+		if err != nil {
+			return err
+		}
+		req.Header.Set(constant.HeaderAuthorization, constant.BearerPrefix+tok)
+	default:
+		req.SetBasicAuth(c.cfg.Email, c.cfg.APIToken)
 	}
-	req.SetBasicAuth(c.cfg.Email, c.cfg.APIToken)
+	return nil
 }
 
 func (c *Client) missingCredentialsHint() string {
-	if c.cfg.AuthType == configuration.AuthAccessToken {
+	switch c.cfg.AuthType {
+	case configuration.AuthAccessToken:
 		return "Bitbucket credentials missing: set " + configuration.EnvBitbucketAccessToken
+	case configuration.AuthOAuth:
+		return oauthHint
 	}
 	return "Bitbucket credentials missing: set " + configuration.EnvBitbucketEmail + " and " + configuration.EnvBitbucketAPIToken
 }
@@ -188,6 +207,10 @@ func (c *Client) apiError(r request, resp *response) error {
 	case errorx.CodePermission:
 		msg = "Bitbucket denied access: the credentials are invalid or the token lacks a scope " +
 			"(read:repository:bitbucket, write:repository:bitbucket, read:pullrequest:bitbucket, write:pullrequest:bitbucket)"
+		if c.cfg.AuthType == configuration.AuthOAuth {
+			msg = "Bitbucket denied access: the sign-in is invalid or the OAuth consumer lacks a permission " +
+				"(Repositories and Pull requests: Read, or Write for write tools)"
+		}
 		if resp.status == http.StatusForbidden && apiMsg != "" {
 			msg = "Bitbucket denied access: " + apiMsg
 		}

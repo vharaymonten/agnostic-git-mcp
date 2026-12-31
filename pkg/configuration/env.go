@@ -20,6 +20,9 @@ const (
 	EnvBitbucketAPIToken    = "BITBUCKET_API_TOKEN"
 	EnvBitbucketAccessToken = "BITBUCKET_ACCESS_TOKEN"
 
+	EnvBitbucketOAuthClientID     = "BITBUCKET_OAUTH_CLIENT_ID"
+	EnvBitbucketOAuthClientSecret = "BITBUCKET_OAUTH_CLIENT_SECRET"
+
 	EnvAzureDevOpsBaseURL       = "AZURE_DEVOPS_BASE_URL"
 	EnvAzureDevOpsAuthType      = "AZURE_DEVOPS_AUTH_TYPE"
 	EnvAzureDevOpsOrganizations = "AZURE_DEVOPS_ORGANIZATIONS"

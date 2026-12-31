@@ -1,6 +1,10 @@
 package azuredevops
 
-import "time"
+import (
+	"time"
+
+	"agnostic-git-mcp/pkg/configuration"
+)
 
 // repoFormat names the parts of a full repository name.
 const repoFormat = "organization/project/repo"
@@ -35,7 +39,12 @@ const (
 	// devOpsScope is the Azure DevOps resource's well-known application id, as an OAuth scope.
 	devOpsScope            = "499b84ac-1321-427f-aa17-267ca6975798/.default"
 	grantClientCredentials = "client_credentials"
+	// scopeOfflineAccess asks for a refresh token.
+	scopeOfflineAccess  = "offline_access"
+	promptSelectAccount = "select_account"
 )
+
+const oauthHint = "Azure DevOps sign-in needs " + configuration.EnvEntraTenantID + " and " + configuration.EnvEntraApplicationID
 
 // refreshBefore renews a cached token this long before it expires, so a call never starts
 // with a token that runs out while it is in flight.
